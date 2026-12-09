@@ -21,9 +21,9 @@ src/
 
 ## Getting started
 
-1. Install Node.js 20+ and PostgreSQL 16+ (or use a hosted Postgres such as Neon or Supabase).
-2. Create a database, e.g. `CREATE DATABASE takreebat;`
-3. Copy `.env.example` to `.env.local` and set `DATABASE_URL`.
+1. Install Node.js 20+.
+2. Get the database connection string. The team database is hosted on [Neon](https://neon.tech): Neon console → project → **Connect** → copy the connection string (ask a teammate to invite you to the project). A local PostgreSQL 16+ also works.
+3. Copy `.env.example` to `.env.local` and paste the string as `DATABASE_URL`. Never commit `.env.local`.
 4. Install and set up:
 
    ```bash
