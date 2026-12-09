@@ -30,7 +30,7 @@ const pay = (id, status) =>
     ? `UPDATE payment SET status='Submitted', method='Bank Transfer', paid_at=now() WHERE payment_id=${id};`
     : `UPDATE payment SET status='${status}', reviewed_by=3, reviewed_at=now() WHERE payment_id=${id};`;
 
-export default async function (t) {
+export default async function triggersSuite(t) {
   const { section, good, reject, check } = t;
   await t.sql(FIXTURES);
   await t.syncSequences();

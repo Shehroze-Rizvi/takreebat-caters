@@ -2,7 +2,7 @@
 // rows are rejected by the expected table constraint. Run: npm run db:test
 export const name = "001 tables, keys and CHECK constraints";
 
-export default async function (t) {
+export default async function tablesSuite(t) {
   const { section, good, reject } = t;
 
   section("Valid data");
