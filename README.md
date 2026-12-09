@@ -12,6 +12,7 @@ Design documents (business scenario, interview, revised schema and ERD) are in [
 db/
   migrations/   numbered SQL files (001_..., 002_...), applied once each, in order
   seeds/        sample data, run after migrations
+  tests/        constraint tests (npm run db:test)
 docs/           milestone documents and ERD
 scripts/db.ts   migrate / seed / reset runner
 src/
@@ -48,6 +49,7 @@ src/
 |---|---|
 | `npm run db:neon-env` | Writes the Neon project's connection string into `.env.local` |
 | `npm run db:migrate` | Applies new files in `db/migrations`, each in its own transaction, recorded in `schema_migrations` |
+| `npm run db:test` | Checks the schema accepts valid rows and rejects rule-breaking ones (rolled back, leaves no data) |
 | `npm run db:seed` | Runs every file in `db/seeds` |
 | `npm run db:reset` | **Drops the whole `public` schema**, then migrates and seeds. Local development only |
 
