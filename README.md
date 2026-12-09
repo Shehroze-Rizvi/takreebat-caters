@@ -1,0 +1,54 @@
+# Takreebat Caters — Event Catering Management System
+
+CS 341 Database Systems, Fall 2026 project. A web app for Takreebat Caters to book events and catering without venue clashes, price packages and custom menus, track three-stage payments, and report on revenue and per-event profit.
+
+**Stack:** Next.js (App Router, TypeScript, Tailwind CSS) + PostgreSQL, accessed with plain SQL through [`pg`](https://node-postgres.com/). No ORM: the schema, constraints, triggers, stored procedures and views live in SQL files under [`db/`](db/).
+
+Design documents (business scenario, interview, revised schema and ERD) are in [`docs/`](docs/). The **revised schema** (`docs/Takreebat_Revised_Schema_ERD.pdf`) is the source of truth.
+
+## Project layout
+
+```
+db/
+  migrations/   numbered SQL files (001_..., 002_...), applied once each, in order
+  seeds/        sample data, run after migrations
+docs/           milestone documents and ERD
+scripts/db.ts   migrate / seed / reset runner
+src/
+  app/          pages and API routes (Next.js App Router)
+  lib/db.ts     PostgreSQL pool + query() and transaction() helpers (server only)
+```
+
+## Getting started
+
+1. Install Node.js 20+ and PostgreSQL 16+ (or use a hosted Postgres such as Neon or Supabase).
+2. Create a database, e.g. `CREATE DATABASE takreebat;`
+3. Copy `.env.example` to `.env.local` and set `DATABASE_URL`.
+4. Install and set up:
+
+   ```bash
+   npm install
+   npm run db:migrate
+   npm run db:seed
+   npm run dev
+   ```
+
+5. Open http://localhost:3000. Check the database connection at http://localhost:3000/api/health.
+
+## Database scripts
+
+| Command | What it does |
+|---|---|
+| `npm run db:migrate` | Applies new files in `db/migrations`, each in its own transaction, recorded in `schema_migrations` |
+| `npm run db:seed` | Runs every file in `db/seeds` |
+| `npm run db:reset` | **Drops the whole `public` schema**, then migrates and seeds. Local development only |
+
+## Rules for SQL in the app
+
+- Always pass values as parameters: `query("SELECT * FROM client WHERE client_id = $1", [id])`. Never build SQL by joining strings.
+- Business rules belong in the database (constraints, triggers, procedures), not only in the UI.
+- Multi-step writes go through `transaction()` or a stored procedure.
+
+## Team
+
+Geeta (30558), Misbah (31535), Syed Shehroze Rizvi (30076)
