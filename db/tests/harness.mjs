@@ -16,7 +16,7 @@ const SYNC_SEQUENCES = `DO $$ DECLARE r record; BEGIN
   END LOOP; END $$`;
 
 export async function runSuite(name, body) {
-  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL, options: "-c timezone=Asia/Karachi" });
   await client.connect();
   await client.query("BEGIN");
   // Start each suite from empty tables. TRUNCATE ... RESTART IDENTITY is

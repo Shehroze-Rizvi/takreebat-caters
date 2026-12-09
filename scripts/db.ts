@@ -91,7 +91,7 @@ async function main() {
     console.error("DATABASE_URL is not set. Copy .env.example to .env.local and fill it in.");
     process.exit(1);
   }
-  const client = new Client({ connectionString: process.env.DATABASE_URL });
+  const client = new Client({ connectionString: process.env.DATABASE_URL, options: "-c timezone=Asia/Karachi" });
   await client.connect();
   try {
     await action(client);

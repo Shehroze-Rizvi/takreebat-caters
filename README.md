@@ -41,7 +41,9 @@ src/
    npm run dev
    ```
 
-5. Open http://localhost:3000. Check the database connection at http://localhost:3000/api/health.
+5. Open http://localhost:3000 and log in with one of the development accounts listed at the top of `db/seeds/001_sample_data.sql`. Check the database connection at http://localhost:3000/api/health.
+
+`.env.local` also needs a `SESSION_SECRET` (see `.env.example`) — it signs the login cookie.
 
 ## Database migrations
 
@@ -52,6 +54,21 @@ src/
 | `003_triggers.sql` | Triggers T1–T13: staff roles, payment flow, prep gate, menu lock, capacity, package counts, event lifecycle |
 | `004_procedures.sql` | Stored procedures: `sp_create_booking`, `sp_request_payment`, `sp_submit_payment`, `sp_review_payment`, `sp_confirm_menu`, `sp_confirm_guests`, `sp_change_guest_count`, `sp_change_menu`, `sp_cancel_event`, `sp_daily_job` |
 | `005_report_views.sql` | Reports: `v_event_overview`, `v_upcoming_events`, `v_completed_events`, `v_event_profit`, `v_monthly_revenue`, `v_popular_dishes`, `v_due_reminders` |
+| `006_app_support.sql` | pgcrypto, Pakistan time zone, `sp_accept_request` / `sp_decline_request` for the event manager |
+
+## The website
+
+One login for everyone; the account's role decides the workspace. Screen numbers match the Figma file.
+
+| Role | Path | Screens |
+|---|---|---|
+| Client | `/client` | 04 Dashboard · 05–07 New booking wizard (event → menu → price) · 08 Booking details (confirm/change guests and menu, bill, history, feedback) · 09 My payments |
+| Event Manager | `/manager` | 11 Dashboard (calendar, next 30 days, requests) · 13B Review request (accept / decline) · 12 Create / edit event · 13 Event details (staff, ratings, guest list, tickets, QR check-in) |
+| Catering Manager | `/catering` | 16 Catering orders · 17 Order details (preparation checklist, vendors, expenses) |
+| Finance | `/finance` | 20 Payments review (approve / discard, balances, cancellations, refunds, daily job) · 21 Reports |
+| Admin | `/finance/reports` | 21 Reports |
+
+Every screen reads the database views and every action calls a stored procedure or a plain SQL statement that the triggers check — business rules live in PostgreSQL, not in the UI. Passwords are hashed and checked inside PostgreSQL (`pgcrypto`, bcrypt).
 
 ## Sample data
 

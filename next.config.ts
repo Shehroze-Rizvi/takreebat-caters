@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
+// Every page in this app shows live, per-user data straight from PostgreSQL,
+// so pages render on each request (Cache Components / static prerendering off).
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
   turbopack: {
     rules: {
       "*.css": {
