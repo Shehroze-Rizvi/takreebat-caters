@@ -1,8 +1,11 @@
 // Minimal SQL test harness. Each suite runs in one transaction that is always
-// rolled back, so tests never leave data behind. Every step runs in a
+// rolled back, so tests never change the database they run against. Every step runs in a
 // savepoint, and deferred constraint triggers are forced to fire at the end of
 // the step (SET CONSTRAINTS ALL IMMEDIATE), as they would at COMMIT.
 import pg from "pg";
+
+const TABLES = ["client", "staff", "venue", "vendor", "package", "menu_item", "event", "catering_order",
+                "order_item", "order_change", "payment", "attendee", "event_staff", "expense"];
 
 // Move every SERIAL counter past the highest id inserted explicitly.
 const SYNC_SEQUENCES = `DO $$ DECLARE r record; BEGIN
@@ -16,6 +19,10 @@ export async function runSuite(name, body) {
   const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
   await client.query("BEGIN");
+  // Start each suite from empty tables. TRUNCATE ... RESTART IDENTITY is
+  // transactional, so the final ROLLBACK restores the real data and the id
+  // counters exactly as they were (the tests can run on the seeded database).
+  await client.query(`TRUNCATE ${TABLES.join(", ")} RESTART IDENTITY CASCADE`);
   let pass = 0;
   let fail = 0;
   const log = (ok, label, detail = "") => {

@@ -51,6 +51,13 @@ src/
 | `002_bill_views.sql` | `v_event_bill` (price breakdown) and `v_event_balance` (paid, refunded, outstanding) |
 | `003_triggers.sql` | Triggers T1–T13: staff roles, payment flow, prep gate, menu lock, capacity, package counts, event lifecycle |
 | `004_procedures.sql` | Stored procedures: `sp_create_booking`, `sp_request_payment`, `sp_submit_payment`, `sp_review_payment`, `sp_confirm_menu`, `sp_confirm_guests`, `sp_change_guest_count`, `sp_change_menu`, `sp_cancel_event`, `sp_daily_job` |
+| `005_report_views.sql` | Reports: `v_event_overview`, `v_upcoming_events`, `v_completed_events`, `v_event_profit`, `v_monthly_revenue`, `v_popular_dishes`, `v_due_reminders` |
+
+## Sample data
+
+`db/seeds/001_sample_data.sql` fills an empty database with fictional staff, clients, venues, vendors, the Silver / Gold / Platinum packages, a 25-item menu and 14 events: 7 completed over the last five months (with payments, expenses, ratings and a public festival with ticket sales), 1 cancelled with a refund, and 6 upcoming. Every booking goes through the stored procedures, and dates are relative to the day you seed, so the upcoming events and reminders always look current.
+
+Development logins (staff `@takreebat.pk`, clients `@example.com`) are listed at the top of the seed file. They are for local development only.
 
 ## Database scripts
 
