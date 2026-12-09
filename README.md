@@ -22,8 +22,15 @@ src/
 ## Getting started
 
 1. Install Node.js 20+.
-2. Get the database connection string. The team database is hosted on [Neon](https://neon.tech): Neon console → project → **Connect** → copy the connection string (ask a teammate to invite you to the project). A local PostgreSQL 16+ also works.
-3. Copy `.env.example` to `.env.local` and paste the string as `DATABASE_URL`. Never commit `.env.local`.
+2. Connect to the team database on [Neon](https://neon.tech) (ask a teammate to invite you to the Neon project first):
+
+   ```bash
+   npx neonctl@latest auth   # one-time browser login
+   npm run db:neon-env       # writes DATABASE_URL into .env.local without printing it
+   ```
+
+   Or copy `.env.example` to `.env.local` and paste a connection string by hand (a local PostgreSQL 16+ also works).
+3. Never commit `.env.local`; it holds the database password.
 4. Install and set up:
 
    ```bash
@@ -39,6 +46,7 @@ src/
 
 | Command | What it does |
 |---|---|
+| `npm run db:neon-env` | Writes the Neon project's connection string into `.env.local` |
 | `npm run db:migrate` | Applies new files in `db/migrations`, each in its own transaction, recorded in `schema_migrations` |
 | `npm run db:seed` | Runs every file in `db/seeds` |
 | `npm run db:reset` | **Drops the whole `public` schema**, then migrates and seeds. Local development only |
