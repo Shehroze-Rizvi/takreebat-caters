@@ -52,8 +52,15 @@ export async function runSuite(name, body) {
     },
     /** A boolean SQL expression that must be true. */
     check: async (label, expr) => {
-      const { rows } = await client.query(`SELECT (${expr}) AS ok`);
-      log(rows[0].ok === true, label, rows[0].ok === true ? "" : `false: ${expr}`);
+      await client.query("SAVEPOINT chk");
+      try {
+        const { rows } = await client.query(`SELECT (${expr}) AS ok`);
+        await client.query("RELEASE SAVEPOINT chk");
+        log(rows[0].ok === true, label, rows[0].ok === true ? "" : "check was false");
+      } catch (err) {
+        await client.query("ROLLBACK TO SAVEPOINT chk");
+        log(false, label, `check query failed: ${err.message}`);
+      }
     },
     sql: (text) => client.query(text),
     syncSequences: () => client.query(SYNC_SEQUENCES),

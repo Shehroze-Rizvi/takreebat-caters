@@ -50,6 +50,7 @@ src/
 | `001_tables.sql` | 14 tables, primary/foreign keys, UNIQUE and CHECK constraints, venue double-booking index |
 | `002_bill_views.sql` | `v_event_bill` (price breakdown) and `v_event_balance` (paid, refunded, outstanding) |
 | `003_triggers.sql` | Triggers T1–T13: staff roles, payment flow, prep gate, menu lock, capacity, package counts, event lifecycle |
+| `004_procedures.sql` | Stored procedures: `sp_create_booking`, `sp_request_payment`, `sp_submit_payment`, `sp_review_payment`, `sp_confirm_menu`, `sp_confirm_guests`, `sp_change_guest_count`, `sp_change_menu`, `sp_cancel_event`, `sp_daily_job` |
 
 ## Database scripts
 
