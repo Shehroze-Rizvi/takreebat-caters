@@ -11,7 +11,7 @@
     "db:seed": "tsx scripts/db.ts seed",
     "db:reset": "tsx scripts/db.ts reset",
     "db:neon-env": "node scripts/neon-env.mjs",
-    "db:test": "node db/tests/001_tables.test.mjs"
+    "db:test": "node db/tests/run.mjs"
   },
   "dependencies": {
     "next": "16.5.1",

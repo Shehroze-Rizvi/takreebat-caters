@@ -43,13 +43,21 @@ src/
 
 5. Open http://localhost:3000. Check the database connection at http://localhost:3000/api/health.
 
+## Database migrations
+
+| File | Contents |
+|---|---|
+| `001_tables.sql` | 14 tables, primary/foreign keys, UNIQUE and CHECK constraints, venue double-booking index |
+| `002_bill_views.sql` | `v_event_bill` (price breakdown) and `v_event_balance` (paid, refunded, outstanding) |
+| `003_triggers.sql` | Triggers T1–T13: staff roles, payment flow, prep gate, menu lock, capacity, package counts, event lifecycle |
+
 ## Database scripts
 
 | Command | What it does |
 |---|---|
 | `npm run db:neon-env` | Writes the Neon project's connection string into `.env.local` |
 | `npm run db:migrate` | Applies new files in `db/migrations`, each in its own transaction, recorded in `schema_migrations` |
-| `npm run db:test` | Checks the schema accepts valid rows and rejects rule-breaking ones (rolled back, leaves no data) |
+| `npm run db:test` | Runs every suite in `db/tests`: valid rows and the doc's booking scenarios must pass, rule-breaking rows must be rejected (rolled back, leaves no data) |
 | `npm run db:seed` | Runs every file in `db/seeds` |
 | `npm run db:reset` | **Drops the whole `public` schema**, then migrates and seeds. Local development only |
 
