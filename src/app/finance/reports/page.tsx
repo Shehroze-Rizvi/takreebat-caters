@@ -10,7 +10,7 @@ const short = (n: number) => (n >= 1_000_000 ? `PKR ${(n / 1_000_000).toFixed(2)
 export const metadata = { title: "Reports" };
 
 export default async function Reports() {
-  await requireRole("Finance", "Admin");
+  const s = await requireRole("Finance", "Admin");
   const [months, kpi, events, dishes, issues] = await Promise.all([
     query<{ month: string; net: number; current: boolean }>(
       `SELECT to_char(m, 'YYYY-MM-DD') AS month, COALESCE(r.net_revenue, 0)::float8 AS net, (m = date_trunc('month', CURRENT_DATE)) AS current
@@ -56,7 +56,7 @@ export default async function Reports() {
 
   return (
     <>
-      <PageHeading eyebrow="Finance" title="Reports" subtitle="Revenue, profit per event, popular dishes and areas to improve." />
+      <PageHeading eyebrow={s.role} title="Reports" subtitle="Revenue, profit per event, popular dishes and areas to improve." />
       <Enter>
         <div className="grid gap-3 md:grid-cols-3">
           <Kpi label="Revenue · last 6 months" value={short(total6)} sub={`${monthLabel(months[0].month)} – ${monthLabel(months.at(-1)!.month)} · payments + tickets − refunds`} />
@@ -65,10 +65,10 @@ export default async function Reports() {
         </div>
 
         <Card title="Monthly revenue" right={<Chip kind="mulberry">Approved payments + ticket sales</Chip>}>
-          <div className="num flex h-[230px] items-end gap-2 px-1 pt-2 sm:gap-6 sm:px-2" role="img" aria-label={`Monthly revenue: ${months.map((m) => `${monthLabel(m.month)} ${short(m.net)}`).join(", ")}`}>
+          <div className="stagger num flex h-[230px] items-end gap-2 px-1 pt-2 sm:gap-6 sm:px-2" role="img" aria-label={`Monthly revenue: ${months.map((m) => `${monthLabel(m.month)} ${short(m.net)}`).join(", ")}`}>
             {months.map((m) => (
               <div key={m.month} className="flex flex-1 flex-col items-center gap-1.5">
-                <span className="text-center text-[11px] font-semibold sm:text-xs">{short(m.net)}</span>
+                <span className="text-center text-[11px] font-semibold sm:text-xs"><span className="hidden sm:inline">PKR </span>{short(m.net).replace("PKR ", "")}</span>
                 <div className={cx("grow-y w-full rounded-t-md", m.current ? "bg-accent" : "bg-primary")} style={{ height: `${Math.max(4, Math.round((170 * m.net) / max))}px` }} />
                 <span className="text-center text-[11px] text-muted sm:text-xs">{monthLabel(m.month)}</span>
               </div>
@@ -114,7 +114,7 @@ export default async function Reports() {
             {issues.length === 0 && <p className="text-[13px] text-muted">No losses or low ratings recorded.</p>}
             {issues.map((i, n) => (
               <div key={n} className="flex items-start gap-3 py-1.5">
-                <Chip kind={i.tone as "red" | "amber" | "neutral"}>{i.kind}</Chip>
+                <span className="flex w-[84px] shrink-0"><Chip kind={i.tone as "red" | "amber" | "neutral"}>{i.kind}</Chip></span>
                 <div><p className="text-[13px] font-semibold">{i.title}</p><p className="text-xs text-muted">{i.detail}</p></div>
               </div>
             ))}

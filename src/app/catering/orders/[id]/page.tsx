@@ -5,7 +5,8 @@ import { Card, Chip, Fact, Field, Input, Note, PageHeading, Select, Table, Td } 
 import { query, queryOne } from "@/lib/db";
 import { bookingCode, date, dateTime, longDate, money, shortDate, time, todayPk } from "@/lib/format";
 import { requireRole } from "@/lib/session";
-import { addExpense, assignMe, markServed, saveVendor, startPreparation } from "../actions";
+import { addExpense, assignMe, markServed, startPreparation } from "../actions";
+import { VendorForm } from "./vendor-form";
 
 type O = {
   order_id: number; event_id: number; event_name: string; event_type: string; status: string; start_at: string; location: string;
@@ -132,22 +133,19 @@ export default async function OrderDetails({ params }: PageProps<"/catering/orde
               ) : null;
             })}
             {counters.map((c) => (
-              <form key={c.item_id} action={saveVendor} className="flex flex-col gap-2 rounded-lg border border-line p-2.5">
-                <input type="hidden" name="order_id" value={o.order_id} />
-                <input type="hidden" name="item_id" value={c.item_id} />
+              <div key={c.item_id} className="flex flex-col gap-2 rounded-lg border border-line p-2.5">
                 <p className="text-[13px] font-semibold">Live counter · {c.item_name}</p>
                 <p className="text-xs text-muted">Flat fee charged to client: {money(c.unit_price)}</p>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                  <Field label="Outside vendor">
-                    <Select name="vendor_id" defaultValue={c.vendor_id ?? ""} disabled={locked}>
-                      <option value="">In-house kitchen</option>
-                      {vendors.map((v) => <option key={v.vendor_id} value={v.vendor_id}>{v.vendor_name} · {v.speciality}</option>)}
-                    </Select>
-                  </Field>
-                  <Field label="Vendor cost"><Input type="number" name="vendor_cost" min={0} defaultValue={c.vendor_cost ? Number(c.vendor_cost) : ""} disabled={locked} placeholder="PKR" /></Field>
-                  <SubmitButton kind="secondary" disabled={locked}>Save vendor</SubmitButton>
-                </div>
-              </form>
+                <VendorForm
+                  key={`${c.vendor_id}-${c.vendor_cost}`}
+                  orderId={o.order_id}
+                  itemId={c.item_id}
+                  vendorId={c.vendor_id}
+                  vendorCost={c.vendor_cost === null ? null : Number(c.vendor_cost)}
+                  vendors={vendors}
+                  locked={locked}
+                />
+              </div>
             ))}
             <Note>Dishes from the in-house kitchen have no vendor. The event manager rates the vendor after the event.</Note>
           </Card>

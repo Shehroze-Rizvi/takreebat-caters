@@ -27,7 +27,7 @@ export function Calendar({ title, monthLabel, startOffset, daysInMonth, today, p
         </span>
       }
     >
-      <div className="num grid grid-cols-7 gap-1.5 text-center text-xs">
+      <div key={monthLabel} className="month num grid grid-cols-7 gap-1.5 text-center text-xs">
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
           <div key={d} className="rounded bg-soft py-1.5 font-semibold text-muted">{d}</div>
         ))}

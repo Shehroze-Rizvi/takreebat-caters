@@ -44,13 +44,13 @@ body {
 }
 
 /* ---------- Interaction layer ----------
-   One timing scale for the whole app: 150 ms feedback, 220 ms panels,
-   320 ms page entrances. Only transform and opacity move, so it stays smooth. */
+   One timing scale for the whole app: 150 ms feedback, 260 ms panels, 560 ms
+   page entrances. Things move by transform and opacity, so it stays smooth. */
 :root {
   --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
   --t-fast: 150ms;
-  --t-panel: 220ms;
-  --t-page: 320ms;
+  --t-panel: 260ms;
+  --t-page: 560ms;
   interpolate-size: allow-keywords; /* lets disclosures open to their natural height */
 }
 
@@ -71,8 +71,15 @@ body {
       box-shadow var(--t-fast) ease-out,
       transform var(--t-fast) ease-out;
   }
-  .btn:not(:disabled):active {
-    transform: scale(0.98);
+  @media (hover: hover) {
+    .btn:not(:disabled):is(a, button):hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgb(71 38 43 / 0.16);
+    }
+  }
+  .btn:not(:disabled):is(a, button):active {
+    transform: scale(0.97);
+    box-shadow: none;
   }
   .btn:disabled {
     cursor: not-allowed;
@@ -80,7 +87,7 @@ body {
   .btn:disabled:not([aria-busy="true"]) {
     background: var(--color-soft) !important;
     color: #8a7675 !important;
-    box-shadow: none;
+    box-shadow: none !important;
   }
   .btn[aria-busy="true"] {
     cursor: progress;
@@ -88,6 +95,40 @@ body {
 
   .card {
     box-shadow: 0 1px 2px rgb(71 38 43 / 0.04);
+    transition:
+      box-shadow var(--t-panel) ease-out,
+      transform var(--t-panel) var(--ease-enter);
+  }
+  @media (hover: hover) {
+    .card:hover {
+      box-shadow: 0 8px 24px rgb(71 38 43 / 0.08);
+    }
+    .kpi:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 14px 30px rgb(71 38 43 / 0.12);
+    }
+  }
+
+  /* The top bar lifts off the page once something scrolls beneath it. */
+  @supports (animation-timeline: scroll()) {
+    .topbar {
+      animation: lift linear both;
+      animation-timeline: scroll();
+      animation-range: 0 64px;
+    }
+  }
+
+  .nav-pill {
+    transition:
+      transform 360ms var(--ease-enter),
+      width 360ms var(--ease-enter),
+      height 360ms var(--ease-enter);
+  }
+  .nav-links:not([data-pill]) .nav-pill {
+    transition: none; /* the first placement is not a move */
+  }
+  .nav-links[data-pill] a[aria-current] {
+    background: none;
   }
 
   .field {
@@ -112,6 +153,16 @@ body {
   }
   .rows > tr:not([data-empty]):hover {
     background: #f6ebe4;
+  }
+  .rows > tr > td:first-child {
+    transition: box-shadow var(--t-fast) ease-out;
+  }
+  .rows > tr:not([data-empty]):hover > td:first-child {
+    box-shadow: inset 3px 0 var(--color-primary);
+  }
+  /* New rows fade in: filtered results, or a guest who was just added. */
+  .rows > tr {
+    animation: appear 320ms ease-out backwards;
   }
 
   /* 1–5 rating: hovering or focusing a number previews the score. */
@@ -176,7 +227,7 @@ body {
     white-space: normal;
     font-weight: 400;
     opacity: 0;
-    transform: translateY(10px) scale(0.985);
+    transform: translateY(20px) scale(0.965);
     transition:
       opacity var(--t-panel) ease-out,
       transform var(--t-panel) var(--ease-enter),
@@ -203,7 +254,7 @@ body {
   @starting-style {
     .dialog[open] {
       opacity: 0;
-      transform: translateY(10px) scale(0.985);
+      transform: translateY(20px) scale(0.965);
     }
     .dialog[open]::backdrop {
       background: rgb(38 20 31 / 0);
@@ -217,25 +268,79 @@ body {
     background: rgb(38 20 31 / 0);
   }
 
-  /* Page entrance: sections settle in one after another, once. */
-  .enter > * {
+  /* Page entrance: sections settle in one after another, once. The boxes of a
+     row take their own turn instead of moving as one block. */
+  .enter > *,
+  .enter > .grid > * {
     animation: rise var(--t-page) var(--ease-enter) backwards;
   }
-  .enter > :nth-child(2) { animation-delay: 40ms; }
-  .enter > :nth-child(3) { animation-delay: 80ms; }
-  .enter > :nth-child(n + 4) { animation-delay: 120ms; }
+  .enter > .grid {
+    animation: none;
+  }
+  .enter > :nth-child(2),
+  .enter > .grid > :nth-child(2) { animation-delay: 80ms; }
+  .enter > :nth-child(3),
+  .enter > .grid > :nth-child(3) { animation-delay: 160ms; }
+  .enter > :nth-child(n + 4),
+  .enter > .grid > :nth-child(n + 4) { animation-delay: 240ms; }
+  .enter .rows > tr { animation-delay: calc(160ms + 40ms * var(--row, 0)); }
+  .enter .rows > :nth-child(2) { --row: 1; }
+  .enter .rows > :nth-child(3) { --row: 2; }
+  .enter .rows > :nth-child(4) { --row: 3; }
+  .enter .rows > :nth-child(5) { --row: 4; }
+  .enter .rows > :nth-child(6) { --row: 5; }
+  .enter .rows > :nth-child(n + 7) { --row: 6; }
+  .from-right { --dx: 36px; --dy: 0px; }
+  .from-left { --dx: -36px; --dy: 0px; }
+
+  /* Below the fold: wait, then play on being scrolled to (components/enter.tsx). */
+  .enter > [data-seen] { animation-delay: 0ms; }
+  @media screen {
+    .enter > [data-wait] { opacity: 0; }
+    .enter > [data-wait],
+    .enter > [data-wait] * { animation: none !important; }
+  }
+
+  .chip {
+    animation: chip var(--t-panel) var(--ease-enter) backwards;
+  }
+  .month {
+    animation: appear var(--t-panel) ease-out backwards;
+  }
+  .draw {
+    stroke-dasharray: 1;
+    animation: draw 360ms ease-out 80ms backwards;
+  }
+
+  /* Login panel */
+  .hero > * {
+    animation: rise 800ms var(--ease-enter) backwards;
+  }
+  .hero > :nth-child(2) { animation-delay: 100ms; }
+  .hero > :nth-child(3) { animation-delay: 220ms; }
+  .hero > :nth-child(4) { animation-delay: 320ms; }
+  .hero > :nth-child(5) { animation-delay: 420ms; }
+  .float {
+    animation: float 7s ease-in-out infinite;
+  }
 
   .pop {
+    --dy: 8px;
     animation: rise var(--t-panel) var(--ease-enter) backwards;
   }
   .grow-y {
     transform-origin: bottom;
-    animation: grow-y 600ms var(--ease-enter) backwards;
+    animation: grow-y 900ms var(--ease-enter) 200ms backwards;
   }
   .grow-x {
     transform-origin: left;
-    animation: grow-x 600ms var(--ease-enter) backwards;
+    animation: grow-x 900ms var(--ease-enter) 200ms backwards;
   }
+  .stagger > :nth-child(2) .grow-y { animation-delay: 270ms; }
+  .stagger > :nth-child(3) .grow-y { animation-delay: 340ms; }
+  .stagger > :nth-child(4) .grow-y { animation-delay: 410ms; }
+  .stagger > :nth-child(5) .grow-y { animation-delay: 480ms; }
+  .stagger > :nth-child(6) .grow-y { animation-delay: 550ms; }
   .toast {
     animation: toast-in var(--t-panel) var(--ease-enter) backwards;
     transition:
@@ -263,19 +368,32 @@ body {
 }
 
 @keyframes rise {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, 18px)); }
 }
 @keyframes appear {
   from { opacity: 0; }
 }
 @keyframes toast-in {
-  from { opacity: 0; transform: translateX(16px); }
+  from { opacity: 0; transform: translateX(32px) scale(0.97); }
 }
 @keyframes grow-y {
   from { transform: scaleY(0); }
 }
 @keyframes grow-x {
   from { transform: scaleX(0); }
+}
+@keyframes chip {
+  from { opacity: 0; transform: scale(0.85); }
+}
+@keyframes draw {
+  from { stroke-dashoffset: 1; }
+}
+@keyframes lift {
+  from { box-shadow: 0 0 0 rgb(38 20 31 / 0); }
+  to { box-shadow: 0 6px 20px rgb(38 20 31 / 0.1); }
+}
+@keyframes float {
+  50% { transform: translateY(-10px); }
 }
 @keyframes breathe {
   50% { opacity: 0.55; }

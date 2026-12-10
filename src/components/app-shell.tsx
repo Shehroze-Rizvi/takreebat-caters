@@ -24,7 +24,7 @@ export async function AppShell({ session, workspace, nav, children }: { session:
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-40 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-2 focus:text-[13px] focus:font-semibold focus:text-on-primary">
         Skip to content
       </a>
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3.5 lg:px-7">
+      <header className="topbar sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3.5 lg:px-7">
         <Wordmark />
         <div className="flex items-center gap-3">
           <span className="hidden text-sm font-semibold sm:inline">{session.name}</span>
@@ -35,11 +35,11 @@ export async function AppShell({ session, workspace, nav, children }: { session:
         </div>
       </header>
       <div className="flex flex-1 flex-col lg:flex-row">
-        <nav className="sidebar flex shrink-0 gap-3.5 overflow-x-auto px-4 py-2.5 lg:sticky lg:top-[62px] lg:h-[calc(100dvh-62px)] lg:w-[232px] lg:flex-col lg:px-6 lg:py-7" aria-label={workspace}>
+        <nav className="sidebar flex shrink-0 gap-3.5 overflow-x-auto [scrollbar-width:none] px-4 py-2.5 lg:sticky lg:top-[62px] lg:h-[calc(100dvh-62px)] lg:w-[232px] lg:flex-col lg:px-6 lg:py-7" aria-label={workspace}>
           <p className="eyebrow hidden text-accent lg:block">{workspace}</p>
           <NavLinks items={nav} />
         </nav>
-        <main id="content" tabIndex={-1} className="min-w-0 flex-1 px-4 py-[26px] outline-none md:px-9">{children}</main>
+        <main id="content" tabIndex={-1} className="min-w-0 flex-1 overflow-x-clip px-4 py-[26px] outline-none md:px-9">{children}</main>
       </div>
       <Toaster flash={flash} />
     </div>

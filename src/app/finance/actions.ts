@@ -3,6 +3,7 @@
 import { query, queryOne, transaction } from "@/lib/db";
 import { attempt } from "@/lib/errors";
 import { back, num, str } from "@/lib/flash";
+import { plural } from "@/lib/format";
 import { requireRole } from "@/lib/session";
 
 /** Screen 20 · Approve / Discard → sp_review_payment (discarded claims are re-issued). */
@@ -43,7 +44,7 @@ export async function runDailyJob() {
   let summary = "";
   const error = await attempt(async () => {
     const r = await queryOne<{ p_cancelled: number; p_guests_confirmed: number; p_payments_requested: number }>(`CALL sp_daily_job($1)`, [s.id]);
-    summary = `Daily job done: ${r?.p_cancelled ?? 0} overdue request(s) cancelled, ${r?.p_guests_confirmed ?? 0} guest count(s) confirmed, ${r?.p_payments_requested ?? 0} payment(s) requested.`;
+    summary = `Daily job done: ${plural(r?.p_cancelled ?? 0, "overdue request")} cancelled, ${plural(r?.p_guests_confirmed ?? 0, "guest count")} confirmed, ${plural(r?.p_payments_requested ?? 0, "payment")} requested.`;
   });
   return back("/finance", error, summary);
 }

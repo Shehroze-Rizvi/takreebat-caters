@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { CountUp } from "@/components/count-up";
 import { ActionForm, SubmitButton } from "@/components/form-bits";
 import { AlertIcon, CheckIcon, Mark } from "@/components/icons";
 import { Button, Card, Field, Input, Note, Select, cx, fieldRow } from "@/components/ui";
@@ -74,7 +75,7 @@ function ActionBar({ total, error, back, children }: { total: string; error: str
           <div role="alert">
             {error && <p className="pop flex items-start gap-2 text-[13px] font-semibold leading-[18px] text-danger"><span className="mt-px"><AlertIcon /></span>{error}</p>}
           </div>
-          {!error && <p className="text-[13px] text-muted">Current estimate <span className="num ml-1 text-[17px] font-semibold text-ink">{total}</span></p>}
+          {!error && <p className="text-[13px] text-muted">Current estimate <span className="num ml-1 text-[17px] font-semibold text-ink"><CountUp text={total} /></span></p>}
         </div>
         {children}
       </div>
@@ -89,6 +90,7 @@ function Count({ children, full }: { children: React.ReactNode; full?: boolean }
 export function BookingWizard(props: { venues: Venue[]; packages: Pkg[]; items: MenuItem[]; discountPct: number; standaloneCharge: number; today: string; nowMs: number }) {
   const { venues, packages, items, discountPct, standaloneCharge, today, nowMs } = props;
   const [step, setStep] = useState(1);
+  const [move, setMove] = useState("enter"); // steps slide in from the side you are heading to
   const [kind, setKind] = useState<Kind>("Private");
   const [name, setName] = useState("");
   const [day, setDay] = useState("");
@@ -103,6 +105,11 @@ export function BookingWizard(props: { venues: Venue[]; packages: Pkg[]; items: 
   const top = useRef<HTMLDivElement>(null);
   const shown = useRef(1);
 
+  function go(n: number) {
+    setMove(n > step ? "enter from-right" : "enter from-left");
+    setStep(n);
+  }
+
   // A new step starts at its top, for the eye and for the keyboard.
   useEffect(() => {
     if (shown.current === step) return;
@@ -113,7 +120,7 @@ export function BookingWizard(props: { venues: Venue[]; packages: Pkg[]; items: 
 
   function open(n: number) {
     setError(null);
-    setStep(n);
+    go(n);
   }
 
   /** Says what is wrong and puts the cursor in the field that needs it. */
@@ -179,7 +186,7 @@ export function BookingWizard(props: { venues: Venue[]; packages: Pkg[]; items: 
       if (kind === "Private" && venue && guests > venue.capacity) return ask(`${venue.venue_name} holds up to ${venue.capacity} guests. Choose a larger venue or fewer guests.`, "b-guests");
       if (kind === "Catering Only" && !address.trim()) return ask("Enter the address where the food should be served.", "b-address");
       if (kind === "Catering Only" && !catering) return setError("Catering Only needs a menu: choose a package or a custom menu.");
-      return setStep(catering ? 2 : 3);
+      return go(catering ? 2 : 3);
     }
     if (step === 2) {
       if (dishes.length === 0) return setError("Choose at least one dish.");
@@ -187,7 +194,7 @@ export function BookingWizard(props: { venues: Venue[]; packages: Pkg[]; items: 
         const missing = CATEGORIES.filter((c) => countOf(c.key) !== c.count(pkg));
         if (missing.length) return setError(`Your event is less than 72 hours away, so the full menu is needed now: choose ${missing.map((c) => `${c.count(pkg)} ${c.label.toLowerCase()}`).join(", ")}.`);
       }
-      return setStep(3);
+      return go(3);
     }
   }
 
@@ -210,7 +217,7 @@ export function BookingWizard(props: { venues: Venue[]; packages: Pkg[]; items: 
       <Steps step={step} skipMenu={!catering} onOpen={open} />
 
       {step === 1 && (
-        <div className="enter flex flex-col gap-4">
+        <div className={cx(move, "flex flex-col gap-4")}>
           <Card title="Event details">
             <div className="flex flex-col gap-3 sm:flex-row">
               <Choice on={kind === "Private"} onClick={() => setKind("Private")}>Private event</Choice>
@@ -252,7 +259,7 @@ export function BookingWizard(props: { venues: Venue[]; packages: Pkg[]; items: 
       )}
 
       {step === 2 && (
-        <div className="enter flex flex-col gap-4">
+        <div className={cx(move, "flex flex-col gap-4")}>
           {late && pkg && <Note tone="error">Your event is less than 72 hours away, so the full menu is needed now.</Note>}
           <Card title={pkg ? `${pkg.package_name} package` : "Custom menu"}>
             {CATEGORIES.map((c) => (
@@ -297,7 +304,7 @@ export function BookingWizard(props: { venues: Venue[]; packages: Pkg[]; items: 
       )}
 
       {step === 3 && (
-        <ActionForm action={createBooking} className="enter flex flex-col gap-4">
+        <ActionForm action={createBooking} className={cx(move, "flex flex-col gap-4")}>
           {Object.entries({
             event_type: kind, event_name: name.trim(), day, start, end, guests: String(guests),
             venue_id: kind === "Private" ? String(venueId) : "", address: kind === "Catering Only" ? address.trim() : "",

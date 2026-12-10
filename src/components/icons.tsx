@@ -7,7 +7,7 @@ function Icon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-export const CheckIcon = () => <Icon><path d="m3.5 8.5 3 3 6-7" /></Icon>;
+export const CheckIcon = () => <Icon><path className="draw" pathLength={1} d="m3.5 8.5 3 3 6-7" /></Icon>;
 export const ChevronDown = () => <Icon><path d="m4 6 4 4 4-4" /></Icon>;
 export const ChevronLeft = () => <Icon><path d="M10 4 6 8l4 4" /></Icon>;
 export const ChevronRight = () => <Icon><path d="m6 4 4 4-4 4" /></Icon>;

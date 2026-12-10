@@ -41,8 +41,9 @@ export async function back(path: string, error: string | null, ok = "Saved."): P
   const target = new URL(path, "http://local");
   const from = (await headers()).get("referer");
   const here = from ? new URL(from) : null;
-  const dialog = (u: URL) => u.searchParams.has("review") || u.searchParams.has("cancel");
-  const same = here?.pathname === target.pathname && (here.search === target.search || !(dialog(here) || dialog(target)));
+  // A dialog is part of the address, so opening or closing one is a move to another page.
+  const dialog = (u: URL) => ["review", "cancel"].map((k) => u.searchParams.get(k)).join();
+  const same = here?.pathname === target.pathname && dialog(here) === dialog(target);
   if (same) revalidatePath("/", "layout");
   else go(path);
 }

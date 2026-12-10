@@ -41,9 +41,9 @@ export default async function LoginPage() {
           <p className="text-xs leading-4 text-muted">Staff and clients use the same login. Your role decides which workspace opens.</p>
         </div>
       </main>
-      <aside className="sidebar hidden w-1/2 max-w-[740px] flex-col rounded-3xl px-[54px] py-14 text-on-primary lg:flex">
+      <aside className="hero sidebar hidden w-1/2 max-w-[740px] flex-col rounded-3xl px-[54px] py-14 text-on-primary lg:flex">
         <p className="eyebrow text-accent">Takreebat / Pakistan</p>
-        <Image src="/catering-illustration.svg" alt="" width={632} height={442} priority className="mt-4 w-full" />
+        <div className="mt-4"><Image src="/catering-illustration.svg" alt="" width={632} height={442} priority className="float w-full" /></div>
         <h2 className="mt-auto pt-6 font-display text-[44px] font-bold leading-[52px] text-balance min-[1400px]:text-[64px] min-[1400px]:leading-[72px]">Catering &amp; Event Management</h2>
         <p className="mt-6 text-[15px] text-nav-ink">Private events · Public events · Catering</p>
         <div className="mt-12 border-t border-white/15 pt-6">

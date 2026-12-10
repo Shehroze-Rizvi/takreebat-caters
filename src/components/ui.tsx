@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import { CountUp } from "./count-up";
+import { EnterHeading } from "./enter";
 import { ChevronDown } from "./icons";
 
 // Building blocks matching the Figma designs (cards, chips, buttons, fields,
@@ -11,11 +13,11 @@ export function cx(...c: (string | false | null | undefined)[]) {
 
 export function PageHeading({ eyebrow, title, subtitle }: { eyebrow: string; title: string; subtitle?: ReactNode }) {
   return (
-    <header className="mb-[22px] flex flex-col gap-[5px]">
+    <EnterHeading className="mb-[22px] flex flex-col gap-[5px]">
       <p className="eyebrow text-primary">{eyebrow}</p>
       <h1 className="font-display text-[32px] font-bold leading-[40px] tracking-[-0.8px] text-balance sm:text-[40px] sm:leading-[48px]">{title}</h1>
       {subtitle && <p className="text-[15px] leading-5 text-muted">{subtitle}</p>}
-    </header>
+    </EnterHeading>
   );
 }
 
@@ -63,7 +65,7 @@ const STATUS_KIND: Record<string, ChipKind> = {
 export function Chip({ children, kind }: { children: ReactNode; kind?: ChipKind }) {
   const k = kind ?? (typeof children === "string" ? STATUS_KIND[children] : undefined) ?? "neutral";
   return (
-    <span className={cx("inline-flex w-fit items-center whitespace-nowrap rounded-xl px-2 py-1 text-xs font-semibold leading-4", CHIP_KINDS[k])}>
+    <span key={typeof children === "string" ? children : undefined} className={cx("chip inline-flex w-fit items-center whitespace-nowrap rounded-xl px-2 py-1 text-xs font-semibold leading-4", CHIP_KINDS[k])}>
       {children}
     </span>
   );
@@ -132,11 +134,15 @@ export function Note({ children, tone = "info" }: { children: ReactNode; tone?: 
   return <div className={cx("rounded-md px-3 py-[9px] text-xs leading-4", t)}>{children}</div>;
 }
 
+function Figure({ value }: { value: ReactNode }) {
+  return typeof value === "string" || typeof value === "number" ? <CountUp text={typeof value === "number" ? value.toLocaleString("en-US") : value} /> : value;
+}
+
 export function Kpi({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="card flex min-w-0 flex-1 flex-col gap-1.5 rounded-xl border border-line bg-surface p-[18px]">
+    <div className="card kpi flex min-w-0 flex-1 flex-col gap-1.5 rounded-xl border border-line bg-surface p-[18px]">
       <p className="eyebrow text-primary">{label}</p>
-      <p className="num font-display text-[25px] font-bold leading-[33px]">{value}</p>
+      <p className="num font-display text-[25px] font-bold leading-[33px]"><Figure value={value} /></p>
       {sub && <p className="text-[13px] leading-[17px] text-muted">{sub}</p>}
     </div>
   );
@@ -146,7 +152,7 @@ export function Fact({ label, value, sub }: { label: string; value: ReactNode; s
   return (
     <div className="flex flex-1 flex-col gap-1 rounded-lg bg-tint px-3.5 py-3">
       <p className="eyebrow text-primary">{label}</p>
-      <p className="num font-display text-[22px] font-bold leading-7">{value}</p>
+      <p className="num font-display text-[22px] font-bold leading-7"><Figure value={value} /></p>
       {sub && <p className="text-xs leading-4 text-muted">{sub}</p>}
     </div>
   );
@@ -200,9 +206,10 @@ export function RatingBoxes({ value }: { value: number | null }) {
       {[1, 2, 3, 4, 5].map((i) => (
         <span
           key={i}
+          style={value && i <= value ? { animationDelay: `${i * 60}ms` } : undefined}
           className={cx(
             "flex h-[26px] w-[26px] items-center justify-center rounded text-xs font-semibold",
-            value && i <= value ? "bg-primary text-on-primary" : "bg-[#f8f0e9] text-muted",
+            value && i <= value ? "pop bg-primary text-on-primary" : "bg-[#f8f0e9] text-muted",
           )}
         >
           {i}

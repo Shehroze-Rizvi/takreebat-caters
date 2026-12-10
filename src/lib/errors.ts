@@ -1,3 +1,4 @@
+import { money } from "@/lib/format";
 import "server-only";
 
 // Turns PostgreSQL errors into messages a user can act on. The database's own
@@ -50,7 +51,7 @@ const REWORD: [RegExp, string][] = [
 ];
 
 function reword(message: string): string {
-  for (const [pattern, text] of REWORD) if (pattern.test(message)) return message.replace(pattern, text);
+  for (const [pattern, text] of REWORD) if (pattern.test(message)) return message.replace(pattern, text).replace(/PKR ([\d.]+\d)/g, (_, n) => money(n));
   return message;
 }
 
