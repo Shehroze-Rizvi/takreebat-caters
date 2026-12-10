@@ -48,6 +48,8 @@ body {
    page entrances. Things move by transform and opacity, so it stays smooth. */
 :root {
   --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
   --t-fast: 150ms;
   --t-panel: 260ms;
   --t-page: 560ms;
@@ -312,16 +314,106 @@ body {
     animation: draw 360ms ease-out 80ms backwards;
   }
 
-  /* Login panel */
+  /* Login panel: the plate is drawn, the food lands on it, the cutlery and
+     greenery arrive, and a few details stay gently alive. */
+  .hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -20%;
+    background: radial-gradient(circle at 50% 38%, rgb(231 186 153 / 0.16), transparent 42%);
+    animation: appear 1.6s ease-out 300ms backwards;
+  }
   .hero > * {
     animation: rise 800ms var(--ease-enter) backwards;
   }
-  .hero > :nth-child(2) { animation-delay: 100ms; }
-  .hero > :nth-child(3) { animation-delay: 220ms; }
-  .hero > :nth-child(4) { animation-delay: 320ms; }
-  .hero > :nth-child(5) { animation-delay: 420ms; }
-  .float {
-    animation: float 7s ease-in-out infinite;
+  .hero > :nth-child(2) { animation: none; }
+  .hero > :nth-child(3) { animation: none; }
+  .hero > :nth-child(4) { animation-delay: 750ms; }
+  .hero > :nth-child(5) { animation-delay: 850ms; }
+
+  .word {
+    display: inline-block;
+    overflow: clip;
+    overflow-clip-margin: 1px;
+    vertical-align: top;
+    padding-bottom: 0.12em; /* room for g and p */
+    margin-bottom: -0.12em;
+  }
+  .word > span {
+    display: inline-block;
+    animation: word 900ms var(--ease-enter) calc(120ms + 110ms * var(--i)) backwards;
+  }
+  .hero .word > span {
+    animation-delay: calc(450ms + 130ms * var(--i));
+  }
+  .cascade > * {
+    animation: rise var(--t-page) var(--ease-enter) backwards;
+  }
+  .cascade > :nth-child(2) { animation-delay: 180ms; }
+  .cascade > :nth-child(3) { animation-delay: 260ms; }
+  .cascade > :nth-child(n + 4) { animation-delay: 340ms; }
+  .rule {
+    transform-origin: left;
+    animation: grow-x 1.1s var(--ease-enter) 900ms backwards;
+  }
+  .services > * {
+    animation: rise 700ms var(--ease-enter) 1s backwards;
+  }
+  .services > :nth-child(2) { animation-delay: 1.12s; }
+  .services > :nth-child(3) { animation-delay: 1.24s; }
+
+  .art { overflow: visible; }
+  .art g { transform-box: fill-box; transform-origin: center; }
+  .plate > path {
+    stroke-dasharray: 1;
+    animation: draw 1.5s var(--ease-in-out) 100ms backwards;
+  }
+  .plate > :nth-child(n + 3) { animation-delay: 300ms; }
+  .plate > :nth-child(n + 5) { animation-delay: 480ms; }
+  .sauce { animation: appear 700ms ease-out 1.1s backwards; }
+  .art .pear { transform-origin: 50% 100%; animation: land 800ms var(--ease-spring) 900ms backwards; }
+  .fig-left { animation: land 750ms var(--ease-spring) 1.08s backwards; }
+  .fig-right { animation: land 750ms var(--ease-spring) 1.2s backwards; }
+  .garnish { animation: appear 700ms ease-out 1.4s backwards; }
+  .fork { --dx: -44px; --dy: 14px; animation: rise 1s var(--ease-enter) 700ms backwards; }
+  .art .linen {
+    transform-origin: 0% 0%;
+    animation:
+      unfold 1.1s var(--ease-enter) 800ms backwards,
+      sway 8s ease-in-out 2.2s infinite;
+  }
+  .art .sprig {
+    transform-origin: 0% 100%;
+    animation:
+      unfold 1.1s var(--ease-enter) 950ms backwards,
+      sway 6.5s ease-in-out 2.2s infinite;
+  }
+  .stars > path {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation:
+      star 600ms var(--ease-spring) 1.5s backwards,
+      twinkle 3.6s ease-in-out 2.4s infinite;
+  }
+  .stars > :nth-child(2) { animation-delay: 1.62s, 3.3s; }
+  .stars > :nth-child(3) { animation-delay: 1.74s, 4.1s; }
+  .stars > :nth-child(4) { animation-delay: 1.86s, 4.9s; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .layer-front,
+    .layer-back,
+    .hero::before {
+      transition: translate 700ms var(--ease-enter);
+    }
+    .layer-front { translate: calc(var(--mx, 0) * 7px) calc(var(--my, 0) * 5px); }
+    .layer-back { translate: calc(var(--mx, 0) * -9px) calc(var(--my, 0) * -6px); }
+    .hero::before { translate: calc(var(--mx, 0) * 60px) calc(var(--my, 0) * 60px); }
   }
 
   .pop {
@@ -392,8 +484,24 @@ body {
   from { box-shadow: 0 0 0 rgb(38 20 31 / 0); }
   to { box-shadow: 0 6px 20px rgb(38 20 31 / 0.1); }
 }
-@keyframes float {
-  50% { transform: translateY(-10px); }
+@keyframes word {
+  from { transform: translateY(110%); }
+}
+@keyframes land {
+  from { opacity: 0; transform: translateY(-26px) scale(0.8); }
+}
+@keyframes unfold {
+  from { opacity: 0; transform: rotate(-14deg) scale(0.75); }
+}
+@keyframes sway {
+  50% { transform: rotate(2.6deg); }
+}
+@keyframes star {
+  from { opacity: 0; transform: scale(0) rotate(-45deg); }
+}
+@keyframes twinkle {
+  0%, 60%, 100% { opacity: 1; transform: none; }
+  30% { opacity: 0.35; transform: scale(0.65); }
 }
 @keyframes breathe {
   50% { opacity: 0.55; }
