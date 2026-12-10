@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { ConfirmButton, SubmitButton } from "@/components/form-bits";
-import { Button, Card, Chip, Fact, Field, Flash, Input, Note, PageHeading, Select, Table, Td } from "@/components/ui";
+import { Enter } from "@/components/enter";
+import { Card, Chip, Fact, Field, Input, Note, PageHeading, Select, Table, Td } from "@/components/ui";
 import { query, queryOne } from "@/lib/db";
 import { bookingCode, date, dateTime, longDate, money, shortDate, time, todayPk } from "@/lib/format";
 import { requireRole } from "@/lib/session";
@@ -14,10 +15,11 @@ type O = {
 };
 
 // Screen 17 · Order details — Catering Manager
-export default async function OrderDetails({ params, searchParams }: PageProps<"/catering/orders/[id]">) {
+export const metadata = { title: "Order details" };
+
+export default async function OrderDetails({ params }: PageProps<"/catering/orders/[id]">) {
   await requireRole("Catering Manager");
   const { id } = await params;
-  const sp = await searchParams;
   const orderId = Number(id);
   if (!Number.isInteger(orderId)) notFound();
 
@@ -69,22 +71,21 @@ export default async function OrderDetails({ params, searchParams }: PageProps<"
   return (
     <>
       <PageHeading eyebrow="Catering Manager" title="Order details" subtitle={`${o.event_name} • ${longDate(o.start_at)}`} />
-      <Flash ok={sp.ok} error={sp.error} />
-      <div className="flex flex-col gap-4">
+      <Enter>
         <Card title={`Order ${bookingCode(o.event_id)}`} right={<Chip>{o.prep_status}</Chip>}>
           <p className="text-[15px]">{o.event_type} · {o.location} · {time(o.start_at)} PKT · {o.menu} · Event manager: {o.event_manager ?? "not assigned"}</p>
-          <div className="flex gap-3">
+          <div className="grid gap-3 md:grid-cols-3">
             <Fact label="Guests" value={o.guests} sub={o.guests_confirmed_at ? `Confirmed on ${shortDate(o.guests_confirmed_at)}` : "Not confirmed yet"} />
             <Fact label="Portions to cook" value={o.billed_guests} sub={`${o.guests} guests + ${Number(o.buffer_pct)}% buffer`} />
             <Fact label="Menu" value={`${dishCount} dishes${counters.length ? ` + ${counters.length} counter${counters.length > 1 ? "s" : ""}` : ""}`} sub={o.menu_confirmed_at ? `Confirmed on ${shortDate(o.menu_confirmed_at)}` : "Not confirmed yet"} />
           </div>
         </Card>
 
-        <div className="grid grid-cols-2 items-start gap-4">
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
           <Card title="Preparation checklist" right={<Chip kind={ready ? "green" : "amber"}>{`${checks.filter((c) => c.ok).length} of ${checks.length} ready`}</Chip>}>
             {checks.map((c) => (
               <div key={c.title} className="flex items-center gap-3 py-1">
-                <Chip kind={c.ok ? "green" : "red"}>{c.ok ? "Done" : "Waiting"}</Chip>
+                <span className="flex w-[66px] shrink-0"><Chip kind={c.ok ? "green" : "red"}>{c.ok ? "Done" : "Waiting"}</Chip></span>
                 <div>
                   <p className="text-[13px] font-semibold">{c.title}</p>
                   <p className="text-xs text-muted">{c.sub}</p>
@@ -100,7 +101,13 @@ export default async function OrderDetails({ params, searchParams }: PageProps<"
               {o.prep_status === "Not Started" && (
                 <form action={startPreparation}>
                   <input type="hidden" name="order_id" value={o.order_id} />
-                  <ConfirmButton disabled={!ready} message="Start cooking? The menu and package lock once preparation starts.">
+                  <ConfirmButton
+                    disabled={!ready}
+                    title="Start cooking?"
+                    message={`The kitchen will prepare ${o.billed_guests} portions. The menu and package are locked from here on.`}
+                    confirmLabel="Start preparation"
+                    pendingText="Starting…"
+                  >
                     {ready ? "Start preparation" : "Start preparation · blocked"}
                   </ConfirmButton>
                 </form>
@@ -130,7 +137,7 @@ export default async function OrderDetails({ params, searchParams }: PageProps<"
                 <input type="hidden" name="item_id" value={c.item_id} />
                 <p className="text-[13px] font-semibold">Live counter · {c.item_name}</p>
                 <p className="text-xs text-muted">Flat fee charged to client: {money(c.unit_price)}</p>
-                <div className="flex items-end gap-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                   <Field label="Outside vendor">
                     <Select name="vendor_id" defaultValue={c.vendor_id ?? ""} disabled={locked}>
                       <option value="">In-house kitchen</option>
@@ -138,7 +145,7 @@ export default async function OrderDetails({ params, searchParams }: PageProps<"
                     </Select>
                   </Field>
                   <Field label="Vendor cost"><Input type="number" name="vendor_cost" min={0} defaultValue={c.vendor_cost ? Number(c.vendor_cost) : ""} disabled={locked} placeholder="PKR" /></Field>
-                  <Button kind="secondary" disabled={locked}>Save vendor</Button>
+                  <SubmitButton kind="secondary" disabled={locked}>Save vendor</SubmitButton>
                 </div>
               </form>
             ))}
@@ -158,7 +165,7 @@ export default async function OrderDetails({ params, searchParams }: PageProps<"
               </tr>
             ))}
           </Table>
-          <form action={addExpense} className="flex items-end gap-3">
+          <form action={addExpense} className="flex flex-col gap-3 md:flex-row md:items-end">
             <input type="hidden" name="order_id" value={o.order_id} />
             <Field label="Category">
               <Select name="category" defaultValue="Ingredients">
@@ -172,7 +179,7 @@ export default async function OrderDetails({ params, searchParams }: PageProps<"
           </form>
           <Note>Expenses and losses (spoiled food, breakage) feed the profit report. Vendor costs are recorded on the live counters above.</Note>
         </Card>
-      </div>
+      </Enter>
     </>
   );
 }

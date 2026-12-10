@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import { ChevronDown } from "./icons";
 
 // Building blocks matching the Figma designs (cards, chips, buttons, fields,
 // tables, notes). Colours come from the theme in globals.css.
@@ -12,7 +13,7 @@ export function PageHeading({ eyebrow, title, subtitle }: { eyebrow: string; tit
   return (
     <header className="mb-[22px] flex flex-col gap-[5px]">
       <p className="eyebrow text-primary">{eyebrow}</p>
-      <h1 className="font-display text-[40px] font-bold leading-[48px] tracking-[-0.8px]">{title}</h1>
+      <h1 className="font-display text-[32px] font-bold leading-[40px] tracking-[-0.8px] text-balance sm:text-[40px] sm:leading-[48px]">{title}</h1>
       {subtitle && <p className="text-[15px] leading-5 text-muted">{subtitle}</p>}
     </header>
   );
@@ -20,9 +21,9 @@ export function PageHeading({ eyebrow, title, subtitle }: { eyebrow: string; tit
 
 export function Card({ title, right, children, className, id }: { title?: ReactNode; right?: ReactNode; children?: ReactNode; className?: string; id?: string }) {
   return (
-    <section id={id} className={cx("flex flex-col gap-2.5 rounded-xl border border-line bg-surface p-[18px]", className)}>
+    <section id={id} className={cx("card flex min-w-0 scroll-mt-20 flex-col gap-2.5 rounded-xl border border-line bg-surface p-[18px]", className)}>
       {(title || right) && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           {title && <h2 className="text-lg font-semibold leading-6">{title}</h2>}
           {right}
         </div>
@@ -69,16 +70,18 @@ export function Chip({ children, kind }: { children: ReactNode; kind?: ChipKind 
 }
 
 const BUTTONS = {
-  primary: "rounded-lg bg-primary text-on-primary hover:bg-[#5a2e38]",
+  primary: "rounded-lg bg-primary text-on-primary shadow-[0_1px_2px_rgb(71_38_43/0.25)] hover:bg-[#5a2e38]",
   secondary: "rounded-md bg-soft text-ink hover:bg-[#e8dcd3]",
   ghost: "rounded-md bg-soft text-primary hover:bg-[#e8dcd3]",
   danger: "rounded-md bg-danger-soft text-danger hover:bg-[#eed0ca]",
+  dangerSolid: "rounded-lg bg-danger text-on-primary hover:bg-[#6d2f34]",
+  quiet: "rounded-md text-primary hover:bg-soft",
 };
 export type ButtonKind = keyof typeof BUTTONS;
 
 export function buttonClass(kind: ButtonKind = "primary", extra?: string) {
   return cx(
-    "inline-flex items-center justify-center gap-2 whitespace-nowrap px-3 py-2 text-[13px] font-semibold leading-[17px] transition-colors disabled:cursor-not-allowed disabled:bg-soft disabled:text-[#9b8a89]",
+    "btn inline-flex items-center justify-center gap-2 whitespace-nowrap px-3 py-2 text-[13px] font-semibold leading-[17px]",
     BUTTONS[kind],
     extra,
   );
@@ -93,7 +96,7 @@ export function ButtonLink({ kind = "primary", className, ...props }: ComponentP
 }
 
 export const inputClass =
-  "w-full rounded-[9px] border border-field bg-surface px-2.5 py-2 text-[13px] leading-[17px] text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15";
+  "field w-full rounded-[9px] border border-field bg-surface px-2.5 py-2 text-[13px] leading-[17px] text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15";
 
 export function Field({ label, hint, children, className }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -104,6 +107,9 @@ export function Field({ label, hint, children, className }: { label: string; hin
     </label>
   );
 }
+
+/** Fields side by side, stacked on narrow screens. */
+export const fieldRow = "flex flex-col gap-3 md:flex-row";
 
 export function Input(props: ComponentProps<"input">) {
   return <input {...props} className={cx(inputClass, props.className)} />;
@@ -128,9 +134,9 @@ export function Note({ children, tone = "info" }: { children: ReactNode; tone?: 
 
 export function Kpi({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col gap-1.5 rounded-xl border border-line bg-surface p-[18px]">
+    <div className="card flex min-w-0 flex-1 flex-col gap-1.5 rounded-xl border border-line bg-surface p-[18px]">
       <p className="eyebrow text-primary">{label}</p>
-      <p className="font-display text-[25px] font-bold leading-[33px]">{value}</p>
+      <p className="num font-display text-[25px] font-bold leading-[33px]">{value}</p>
       {sub && <p className="text-[13px] leading-[17px] text-muted">{sub}</p>}
     </div>
   );
@@ -140,18 +146,18 @@ export function Fact({ label, value, sub }: { label: string; value: ReactNode; s
   return (
     <div className="flex flex-1 flex-col gap-1 rounded-lg bg-tint px-3.5 py-3">
       <p className="eyebrow text-primary">{label}</p>
-      <p className="font-display text-[22px] font-bold leading-7">{value}</p>
+      <p className="num font-display text-[22px] font-bold leading-7">{value}</p>
       {sub && <p className="text-xs leading-4 text-muted">{sub}</p>}
     </div>
   );
 }
 
 /** Table styled like the designs: soft heading bar, zebra rows. */
-export function Table({ head, children, empty, colSpan }: { head: ReactNode[]; children: ReactNode; empty?: string; colSpan?: number }) {
+export function Table({ head, children, empty, minWidth = 680 }: { head: ReactNode[]; children: ReactNode; empty?: string; minWidth?: number }) {
   const hasRows = Array.isArray(children) ? children.flat().filter(Boolean).length > 0 : Boolean(children);
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-separate border-spacing-y-0 text-left text-[13px] leading-[17px]">
+      <table className="num w-full border-separate border-spacing-y-0 text-left text-[13px] leading-[17px]" style={{ minWidth: hasRows ? minWidth : undefined }}>
         <thead>
           <tr className="bg-soft">
             {head.map((h, i) => (
@@ -161,10 +167,10 @@ export function Table({ head, children, empty, colSpan }: { head: ReactNode[]; c
             ))}
           </tr>
         </thead>
-        <tbody className="[&>tr:nth-child(odd)]:bg-zebra [&>tr>td:first-child]:rounded-l [&>tr>td:last-child]:rounded-r">
+        <tbody className="rows [&>tr>td:first-child]:rounded-l [&>tr>td:last-child]:rounded-r">
           {hasRows ? children : (
-            <tr>
-              <td colSpan={colSpan ?? head.length} className="px-2.5 py-4 text-muted">
+            <tr data-empty="">
+              <td colSpan={head.length} className="px-2.5 py-6 text-center text-muted">
                 {empty ?? "Nothing to show."}
               </td>
             </tr>
@@ -187,18 +193,6 @@ export function Sub({ children }: { children: ReactNode }) {
   return <span className="block text-xs leading-4 text-muted">{children}</span>;
 }
 
-/** Success / error banner driven by ?ok= / ?error= after a form submission. */
-export function Flash({ ok, error }: { ok?: string | string[]; error?: string | string[] }) {
-  const e = Array.isArray(error) ? error[0] : error;
-  const o = Array.isArray(ok) ? ok[0] : ok;
-  if (!e && !o) return null;
-  return (
-    <div role={e ? "alert" : "status"} className="mb-4">
-      <Note tone={e ? "error" : "success"}>{e ?? o}</Note>
-    </div>
-  );
-}
-
 /** Rating 1–5 shown as small squares (filled up to the value). */
 export function RatingBoxes({ value }: { value: number | null }) {
   return (
@@ -215,5 +209,15 @@ export function RatingBoxes({ value }: { value: number | null }) {
         </span>
       ))}
     </span>
+  );
+}
+
+/** Secondary action that opens in place, e.g. "Change menu". */
+export function Disclosure({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <details className="disclosure w-full">
+      <summary className={buttonClass("secondary")}>{label}<ChevronDown /></summary>
+      <div className="pt-3">{children}</div>
+    </details>
   );
 }

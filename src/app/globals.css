@@ -42,3 +42,254 @@ body {
   letter-spacing: 1.15px;
   text-transform: uppercase;
 }
+
+/* ---------- Interaction layer ----------
+   One timing scale for the whole app: 150 ms feedback, 220 ms panels,
+   320 ms page entrances. Only transform and opacity move, so it stays smooth. */
+:root {
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-fast: 150ms;
+  --t-panel: 220ms;
+  --t-page: 320ms;
+  interpolate-size: allow-keywords; /* lets disclosures open to their natural height */
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+  .sidebar :focus-visible {
+    outline-color: var(--color-accent);
+  }
+}
+
+@layer components {
+  .btn {
+    transition:
+      background-color var(--t-fast) ease-out,
+      box-shadow var(--t-fast) ease-out,
+      transform var(--t-fast) ease-out;
+  }
+  .btn:not(:disabled):active {
+    transform: scale(0.98);
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+  }
+  .btn:disabled:not([aria-busy="true"]) {
+    background: var(--color-soft) !important;
+    color: #8a7675 !important;
+    box-shadow: none;
+  }
+  .btn[aria-busy="true"] {
+    cursor: progress;
+  }
+
+  .card {
+    box-shadow: 0 1px 2px rgb(71 38 43 / 0.04);
+  }
+
+  .field {
+    transition:
+      border-color var(--t-fast) ease-out,
+      box-shadow var(--t-fast) ease-out;
+  }
+  .field:not(:disabled):hover {
+    border-color: #a98f88;
+  }
+  .field:disabled {
+    background: #f5efe9;
+    color: #857372;
+    cursor: not-allowed;
+  }
+
+  .rows > tr {
+    transition: background-color var(--t-fast) ease-out;
+  }
+  .rows > tr:nth-child(odd) {
+    background: var(--color-zebra);
+  }
+  .rows > tr:not([data-empty]):hover {
+    background: #f6ebe4;
+  }
+
+  /* 1–5 rating: hovering or focusing a number previews the score. */
+  .rate > button {
+    transition:
+      background-color var(--t-fast) ease-out,
+      color var(--t-fast) ease-out;
+  }
+  .rate:hover > button {
+    background: #f8f0e9;
+    color: var(--color-muted);
+  }
+  .rate > button:hover,
+  .rate > button:has(~ button:hover) {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+  }
+
+  .disclosure > summary {
+    list-style: none;
+    cursor: pointer;
+    width: fit-content;
+  }
+  .disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+  .disclosure > summary svg {
+    transition: transform var(--t-panel) var(--ease-enter);
+  }
+  .disclosure[open] > summary svg {
+    transform: rotate(180deg);
+  }
+  .disclosure::details-content {
+    height: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      height var(--t-panel) var(--ease-enter),
+      opacity var(--t-panel) ease-out,
+      content-visibility var(--t-panel) allow-discrete;
+  }
+  .disclosure[open]::details-content {
+    height: auto;
+    overflow: visible;
+    opacity: 1;
+  }
+
+  /* Dialogs: rise and fade in, fade out the same way. */
+  .dialog {
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--color-line);
+    border-radius: 16px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: 0 24px 64px rgb(38 20 31 / 0.28);
+    max-width: calc(100vw - 32px);
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    text-align: left;
+    white-space: normal;
+    font-weight: 400;
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+    transition:
+      opacity var(--t-panel) ease-out,
+      transform var(--t-panel) var(--ease-enter),
+      overlay var(--t-panel) allow-discrete,
+      display var(--t-panel) allow-discrete;
+  }
+  .dialog:focus {
+    outline: none;
+  }
+  .dialog::backdrop {
+    background: rgb(38 20 31 / 0);
+    transition:
+      background-color var(--t-panel) ease-out,
+      overlay var(--t-panel) allow-discrete,
+      display var(--t-panel) allow-discrete;
+  }
+  .dialog[open] {
+    opacity: 1;
+    transform: none;
+  }
+  .dialog[open]::backdrop {
+    background: rgb(38 20 31 / 0.45);
+  }
+  @starting-style {
+    .dialog[open] {
+      opacity: 0;
+      transform: translateY(10px) scale(0.985);
+    }
+    .dialog[open]::backdrop {
+      background: rgb(38 20 31 / 0);
+    }
+  }
+  .dialog[data-closing] {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  .dialog[data-closing]::backdrop {
+    background: rgb(38 20 31 / 0);
+  }
+
+  /* Page entrance: sections settle in one after another, once. */
+  .enter > * {
+    animation: rise var(--t-page) var(--ease-enter) backwards;
+  }
+  .enter > :nth-child(2) { animation-delay: 40ms; }
+  .enter > :nth-child(3) { animation-delay: 80ms; }
+  .enter > :nth-child(n + 4) { animation-delay: 120ms; }
+
+  .pop {
+    animation: rise var(--t-panel) var(--ease-enter) backwards;
+  }
+  .grow-y {
+    transform-origin: bottom;
+    animation: grow-y 600ms var(--ease-enter) backwards;
+  }
+  .grow-x {
+    transform-origin: left;
+    animation: grow-x 600ms var(--ease-enter) backwards;
+  }
+  .toast {
+    animation: toast-in var(--t-panel) var(--ease-enter) backwards;
+    transition:
+      opacity var(--t-fast) ease-out,
+      transform var(--t-fast) ease-out;
+  }
+  .toast[data-leaving] {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+
+  /* Skeletons wait a moment, so quick pages never flash a placeholder. */
+  .skeleton {
+    animation: appear 200ms ease-out 150ms backwards;
+  }
+  .bone {
+    border-radius: 6px;
+    background: #ebe0d8;
+    animation: breathe 1.6s ease-in-out infinite;
+  }
+}
+
+.num {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes appear {
+  from { opacity: 0; }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(16px); }
+}
+@keyframes grow-y {
+  from { transform: scaleY(0); }
+}
+@keyframes grow-x {
+  from { transform: scaleX(0); }
+}
+@keyframes breathe {
+  50% { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop,
+  *::details-content {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

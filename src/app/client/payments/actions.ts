@@ -13,16 +13,16 @@ export async function submitPayment(form: FormData) {
   const paymentId = num(form, "payment_id");
   const method = str(form, "method");
   const path = `/client/payments?booking=${num(form, "booking") ?? ""}`;
-  if (!METHODS.includes(method)) back(path, "Choose a payment method.");
+  if (!METHODS.includes(method)) return back(path, "Choose a payment method.");
 
   // Only the client's own payment requests can be submitted.
   const own = await queryOne(
     `SELECT 1 FROM payment p JOIN event e USING (event_id) WHERE p.payment_id = $1 AND e.client_id = $2 AND p.stage <> 'Refund'`,
     [paymentId, s.id],
   );
-  if (!own) back(path, "That payment was not found.");
+  if (!own) return back(path, "That payment was not found.");
   const error = await attempt(() =>
     query(`CALL sp_submit_payment($1, $2, NULLIF($3, ''))`, [paymentId, method, str(form, "reference_no")]),
   );
-  back(path, error, "Payment submitted. Finance will review it shortly.");
+  return back(path, error, "Payment submitted. Finance will review it shortly.");
 }

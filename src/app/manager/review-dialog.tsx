@@ -1,5 +1,6 @@
 import { ConfirmButton, SubmitButton } from "@/components/form-bits";
-import { ButtonLink, Field, Input, Note } from "@/components/ui";
+import { Modal, ModalClose } from "@/components/modal";
+import { Field, Input, Note } from "@/components/ui";
 import { queryOne } from "@/lib/db";
 import { bookingCode, longDate, money, shortDate, time } from "@/lib/format";
 import { acceptRequest, declineRequest } from "./actions";
@@ -11,7 +12,7 @@ type Req = {
 };
 
 // Screen 13B · Review request dialog
-export async function ReviewDialog({ eventId }: { eventId: number }) {
+export async function ReviewDialog({ eventId, closeHref, error }: { eventId: number; closeHref: string; error: string | null }) {
   const r = await queryOne<Req>(
     `SELECT o.event_id, o.event_name, o.event_type, o.start_at, o.end_at, o.location, o.client_name, o.client_phone,
             o.guests, o.menu, o.total, e.created_at, e.booking_fee, e.venue_id
@@ -21,14 +22,16 @@ export async function ReviewDialog({ eventId }: { eventId: number }) {
   );
   if (!r) return null;
   const dishes = await queryOne<{ n: number }>(
-    `SELECT COUNT(*)::int AS n FROM order_item oi JOIN catering_order co USING (order_id) WHERE co.event_id = $1`,
+    `SELECT COUNT(*)::int AS n FROM order_item oi JOIN catering_order co USING (order_id) JOIN menu_item mi USING (item_id)
+     WHERE co.event_id = $1 AND mi.category <> 'Live Counter'`,
     [eventId],
   );
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-ink/40 p-6" role="dialog" aria-modal="true" aria-labelledby="review-title">
-      <div className="flex w-[520px] flex-col gap-3 rounded-2xl bg-surface p-6 shadow-xl">
+    <Modal closeHref={closeHref} labelledBy="review-title">
+      <div className="flex flex-col gap-3">
         <p className="eyebrow text-primary">Review request</p>
+        {error && <div role="alert"><Note tone="error">{error}</Note></div>}
         <h2 id="review-title" className="font-display text-[25px] font-bold leading-[33px]">{r.event_name} · {bookingCode(r.event_id)}</h2>
         <p className="text-[15px] text-muted">
           {r.event_type} · {longDate(r.start_at)} · {time(r.start_at)} PKT · {r.guests} guests · {r.menu ? `${r.menu} (${dishes?.n ?? 0} dishes)` : "no catering"} ·
@@ -36,8 +39,8 @@ export async function ReviewDialog({ eventId }: { eventId: number }) {
         </p>
         <Note tone="success">
           {r.venue_id
-            ? `Venue check: ${r.location} is held for this booking on ${shortDate(r.start_at)} — no other active event can take that date.`
-            : `Venue check: no venue needed — delivery to ${r.location}.`}
+            ? `Venue check: ${r.location} is held for this booking on ${shortDate(r.start_at)} and no other active event can take that date.`
+            : `Venue check: no venue needed, delivery to ${r.location}.`}
         </Note>
         <form action={acceptRequest} className="flex flex-col gap-3">
           <input type="hidden" name="event_id" value={r.event_id} />
@@ -50,15 +53,15 @@ export async function ReviewDialog({ eventId }: { eventId: number }) {
           <Note>
             Accepting makes you the event manager and sends the 30% Advance to the client. The booking is confirmed when Finance approves that payment.
           </Note>
-          <div className="flex gap-2">
-            <SubmitButton pendingText="Accepting…">Accept &amp; request Advance</SubmitButton>
-            <ConfirmButton kind="secondary" formAction={declineRequest} formNoValidate message="Decline this request? The booking is cancelled and the date is released.">
+          <div className="flex flex-wrap gap-2">
+            <SubmitButton name="intent" value="accept" pendingText="Accepting…">Accept &amp; request Advance</SubmitButton>
+            <ConfirmButton kind="secondary" formAction={declineRequest} formNoValidate danger pendingText="Declining…" title="Decline this request?" message={`${r.client_name}’s booking will be cancelled and the date released. This cannot be undone.`} confirmLabel="Decline request">
               Decline request
             </ConfirmButton>
-            <ButtonLink href="/manager" kind="ghost" scroll={false}>Close</ButtonLink>
+            <ModalClose kind="quiet">Close</ModalClose>
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 }

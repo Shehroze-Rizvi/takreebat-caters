@@ -1,9 +1,9 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { query, transaction } from "@/lib/db";
 import { attempt } from "@/lib/errors";
-import { back, num, str } from "@/lib/flash";
+import { back, goWith, num, str } from "@/lib/flash";
+import type { FormState } from "@/lib/form-state";
 import { requireRole } from "@/lib/session";
 import { endTimestamp } from "./data";
 
@@ -11,14 +11,14 @@ const TYPES = ["Private", "Public", "Catering Only"];
 const okTime = (t: string) => /^\d{2}:\d{2}$/.test(t);
 
 /** Screen 12 · Save event → (new walk-in client) + sp_create_booking, in one transaction. */
-export async function createEvent(form: FormData) {
+export async function createEvent(_: FormState, form: FormData): Promise<FormState> {
   const s = await requireRole("Event Manager");
   const type = str(form, "event_type");
   const day = str(form, "day");
   const start = str(form, "start");
   const end = str(form, "end");
   if (!TYPES.includes(type) || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !okTime(start) || !okTime(end)) {
-    back("/manager/events/new", "Please fill in the type, date and times.");
+    return { error: "Please fill in the type, date and times." };
   }
   const menu = str(form, "menu") || "none";
   const catering = menu !== "none";
@@ -58,29 +58,28 @@ export async function createEvent(form: FormData) {
       eventId = r.rows[0]?.p_event_id ?? null;
     }),
   );
-  if (error || !eventId) back("/manager/events/new", error ?? "The event could not be saved.");
-  redirect(`/manager/events/${eventId}?ok=${encodeURIComponent(type === "Public" ? "Public event created and confirmed." : "Event saved. The 30% Advance has been requested from the client.")}`);
+  if (error || !eventId) return { error: error ?? "The event could not be saved." };
+  return goWith(`/manager/events/${eventId}`, type === "Public" ? "Public event created and confirmed." : "Event saved. The 30% Advance has been requested from the client.");
 }
 
 /** Screen 12 · Edit event → UPDATE (triggers re-check venue, capacity and status rules), then refresh open payment requests. */
-export async function updateEvent(form: FormData) {
+export async function updateEvent(_: FormState, form: FormData): Promise<FormState> {
   await requireRole("Event Manager");
   const id = num(form, "event_id");
-  const path = `/manager/events/${id}/edit`;
   const day = str(form, "day");
   const start = str(form, "start");
   const end = str(form, "end");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !okTime(start) || !okTime(end)) back(path, "Please check the date and times.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !okTime(start) || !okTime(end)) return { error: "Please check the date and times." };
   const error = await attempt(() =>
     transaction(async (db) => {
       const r = await db.query(
         `UPDATE event SET
            event_name = $2, start_at = $3::timestamp, end_at = $4::timestamp,
-           venue_id = CASE WHEN event_type = 'Catering Only' THEN NULL ELSE COALESCE($5, venue_id) END,
+           venue_id = CASE WHEN event_type = 'Catering Only' THEN NULL ELSE COALESCE($5::int, venue_id) END,
            service_address = CASE WHEN event_type = 'Catering Only' THEN $6 ELSE NULL END,
-           max_guests = CASE WHEN event_type = 'Catering Only' THEN NULL ELSE $7 END,
-           booking_fee = CASE WHEN event_type = 'Public' THEN NULL ELSE $8 END,
-           ticket_price = CASE WHEN event_type = 'Public' THEN $9 ELSE NULL END
+           max_guests = CASE WHEN event_type = 'Catering Only' THEN NULL ELSE $7::int END,
+           booking_fee = CASE WHEN event_type = 'Public' THEN NULL ELSE $8::numeric END,
+           ticket_price = CASE WHEN event_type = 'Public' THEN $9::numeric ELSE NULL END
          WHERE event_id = $1 AND status IN ('Requested', 'Confirmed')`,
         [id, str(form, "event_name"), `${day} ${start}`, endTimestamp(day, start, end), num(form, "venue_id"),
          str(form, "service_address") || null, num(form, "max_guests"), num(form, "booking_fee"), num(form, "ticket_price")],
@@ -89,8 +88,8 @@ export async function updateEvent(form: FormData) {
       await db.query(`CALL sp_refresh_requests($1)`, [id]);
     }),
   );
-  if (error) back(path, error);
-  redirect(`/manager/events/${id}?ok=${encodeURIComponent("Event updated.")}`);
+  if (error) return { error };
+  return goWith(`/manager/events/${id}`, "Event updated.");
 }
 
 // ---------- Screen 13 · Event details ----------
@@ -105,16 +104,16 @@ export async function assignStaff(form: FormData) {
   const { id, path } = detail(form);
   const staff = num(form, "staff_id");
   const duty = str(form, "duty");
-  if (!staff || !duty) back(`${path}#staff`, "Choose a crew member and their duty.");
+  if (!staff || !duty) return back(`${path}#staff`, "Choose a crew member and their duty.");
   const error = await attempt(() => query(`INSERT INTO event_staff (event_id, staff_id, duty) VALUES ($1, $2, $3)`, [id, staff, duty]));
-  back(`${path}#staff`, error, "Staff assigned.");
+  return back(`${path}#staff`, error, "Staff assigned.");
 }
 
 export async function removeStaff(form: FormData) {
   await requireRole("Event Manager");
   const { id, path } = detail(form);
   const error = await attempt(() => query(`DELETE FROM event_staff WHERE event_id = $1 AND staff_id = $2 AND rating IS NULL`, [id, num(form, "staff_id")]));
-  back(`${path}#staff`, error, "Staff removed.");
+  return back(`${path}#staff`, error, "Staff removed.");
 }
 
 export async function rateStaff(form: FormData) {
@@ -127,7 +126,7 @@ export async function rateStaff(form: FormData) {
       [id, num(form, "staff_id"), num(form, "rating")],
     ),
   );
-  back(`${path}#staff`, error, "Rating saved.");
+  return back(`${path}#staff`, error, "Rating saved.");
 }
 
 export async function rateVendor(form: FormData) {
@@ -140,14 +139,14 @@ export async function rateVendor(form: FormData) {
       [id, num(form, "item_id"), num(form, "rating")],
     ),
   );
-  back(`${path}#vendors`, error, "Vendor rating saved.");
+  return back(`${path}#vendors`, error, "Vendor rating saved.");
 }
 
 export async function addAttendee(form: FormData) {
   await requireRole("Event Manager");
   const { id, path } = detail(form);
   const name = str(form, "full_name");
-  if (!name) back(`${path}#guests`, "Enter the guest's name.");
+  if (!name) return back(`${path}#guests`, "Enter the guest's name.");
   const error = await attempt(() =>
     query(
       `INSERT INTO attendee (event_id, full_name, phone, ticket_no, amount_paid)
@@ -158,7 +157,7 @@ export async function addAttendee(form: FormData) {
       [id, name, str(form, "phone"), num(form, "amount_paid")],
     ),
   );
-  back(`${path}#guests`, error, "Added to the list.");
+  return back(`${path}#guests`, error, "Added to the list.");
 }
 
 export async function checkIn(form: FormData) {
@@ -177,12 +176,12 @@ export async function checkIn(form: FormData) {
     );
     found = r.length;
   });
-  back(`${path}#guests`, error ?? (found ? null : "No guest with that QR code is waiting to enter."), "Checked in.");
+  return back(`${path}#guests`, error ?? (found ? null : "No guest with that QR code is waiting to enter."), "Checked in.");
 }
 
 export async function completeEvent(form: FormData) {
   await requireRole("Event Manager");
   const { id, path } = detail(form);
   const error = await attempt(() => query(`UPDATE event SET status = 'Completed' WHERE event_id = $1`, [id]));
-  back(path, error, "Event marked as completed. The client can now rate it.");
+  return back(path, error, "Event marked as completed. The client can now rate it.");
 }

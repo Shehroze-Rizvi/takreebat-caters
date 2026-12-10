@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConfirmButton, SubmitButton } from "@/components/form-bits";
-import { ButtonLink, Card, Chip, Field, Flash, Input, Note, PageHeading, RatingBoxes, Select, Textarea } from "@/components/ui";
+import { Modal, ModalClose } from "@/components/modal";
+import { Enter } from "@/components/enter";
+import { ButtonLink, Card, Chip, Disclosure, Field, Input, Note, PageHeading, RatingBoxes, Select, Textarea } from "@/components/ui";
 import { query, queryOne } from "@/lib/db";
 import { bookingCode, countdown, dateTime, longDate, money, shortDate, time } from "@/lib/format";
 import { requireRole } from "@/lib/session";
@@ -17,6 +19,8 @@ type Bill = { booking_fee: string; billed_guests: number; buffer_pct: string | n
 type Line = { item_id: number; item_name: string; category: string; unit_price: string | null };
 
 // Screen 08 · Booking details
+export const metadata = { title: "Booking details" };
+
 export default async function BookingDetails({ params, searchParams }: PageProps<"/client/bookings/[id]">) {
   const s = await requireRole("Client");
   const { id } = await params;
@@ -66,24 +70,23 @@ export default async function BookingDetails({ params, searchParams }: PageProps
   return (
     <>
       <PageHeading eyebrow="Client" title="Booking details" subtitle={`${o.event_name} • ${longDate(o.start_at)}`} />
-      <Flash ok={sp.ok} error={sp.error} />
       {sp.submitted && (
-        <div className="fixed inset-0 z-20 flex items-center justify-center bg-ink/40 p-6" role="dialog" aria-modal="true" aria-labelledby="submitted-title">
-          <div className="flex w-[500px] flex-col gap-3 rounded-2xl bg-surface p-6 shadow-xl">
+        <Modal closeHref={`/client/bookings/${o.event_id}`} labelledBy="submitted-title" width={500}>
+          <div className="flex flex-col gap-3">
             <p className="eyebrow text-primary">Booking request</p>
             <h2 id="submitted-title" className="font-display text-[25px] font-bold leading-[33px]">Booking request submitted</h2>
             <p className="text-[15px] text-muted">
-              Requested · Your date is held at the venue. An event manager will review the request and send the 30% advance payment request.
+              {o.event_type === "Private" ? "Your date is held at the venue. " : ""}An event manager will review the request and send the 30% advance payment request.
             </p>
             <div className="flex gap-2">
               <ButtonLink href="/client">Back to dashboard</ButtonLink>
-              <ButtonLink href={`/client/bookings/${o.event_id}`} kind="secondary">View booking</ButtonLink>
+              <ModalClose kind="secondary">View booking</ModalClose>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
-      <div className="flex flex-col gap-4">
+      <Enter>
         <Card title={`Booking ${bookingCode(o.event_id)}`} right={<Chip>{o.status}</Chip>}>
           <p className="text-[15px]">
             {o.event_type} · {o.location} · {time(o.start_at)} PKT · {o.guests} guests · {o.menu ?? "No catering"}
@@ -91,29 +94,33 @@ export default async function BookingDetails({ params, searchParams }: PageProps
         </Card>
 
         {o.order_id && active && (
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <Card title="Guest count confirmation">
               {o.guests_confirmed ? (
-                <p className="font-display text-[25px] font-bold leading-[33px]">Confirmed · {o.guests} guests</p>
+                <p className="num font-display text-[25px] font-bold leading-[33px]">Confirmed · {o.guests} guests</p>
               ) : (
-                <p className="font-display text-[25px] font-bold leading-[33px]">{guestCd.label}</p>
+                <p className="num font-display text-[25px] font-bold leading-[33px]">{guestCd.label}</p>
               )}
               <p className="text-[13px] text-muted">{dateTime(o.guest_deadline)} PKT · 5 days before event</p>
               <div className="flex flex-wrap gap-2">
                 {!o.guests_confirmed && (
                   <form action={confirmGuests}>
                     <input type="hidden" name="event_id" value={o.event_id} />
-                    <ConfirmButton message={`Confirm ${o.guests} guests? Your next instalment brings payments to 80% of the booking total.`}>
+                    <ConfirmButton
+                      title={`Confirm ${o.guests} guests?`}
+                      message="After this the count can only go up. Your next instalment brings payments to 80% of the booking total."
+                      confirmLabel={`Confirm ${o.guests} guests`}
+                      pendingText="Confirming…"
+                    >
                       Confirm Guest Count
                     </ConfirmButton>
                   </form>
                 )}
                 {!locked && o.prep_status !== "Served" && (
-                  <details className="group w-full">
-                    <summary className="w-fit cursor-pointer list-none rounded-md bg-soft px-3 py-2 text-[13px] font-semibold">Change Guest Count</summary>
-                    <form action={changeGuests} className="mt-3 flex items-end gap-3">
+                  <Disclosure label="Change Guest Count">
+                    <form action={changeGuests} className="flex items-end gap-3">
                       <input type="hidden" name="event_id" value={o.event_id} />
-                      <Field label="New guest count"><Input type="number" name="guests" min={o.guests_confirmed ? o.guests + 1 : 1} defaultValue={o.guests} required /></Field>
+                      <Field label="New guest count"><Input key={`${o.guests}-${o.guests_confirmed}`} type="number" name="guests" min={o.guests_confirmed ? o.guests + 1 : 1} defaultValue={o.guests_confirmed ? o.guests + 1 : o.guests} required /></Field>
                       <SubmitButton>Save</SubmitButton>
                     </form>
                     <div className="mt-2"><Note>
@@ -122,17 +129,24 @@ export default async function BookingDetails({ params, searchParams }: PageProps
                         : "You can change the count freely until you confirm it."}
                       {guestCd.passed ? " The 5-day deadline has passed, so 30% of the increase is due today." : ""}
                     </Note></div>
-                  </details>
+                  </Disclosure>
                 )}
               </div>
             </Card>
             <Card title="Menu confirmation">
-              <p className="font-display text-[25px] font-bold leading-[33px]">{o.menu_confirmed ? "Menu confirmed" : menuCd?.label}</p>
+              <p className="num font-display text-[25px] font-bold leading-[33px]">{o.menu_confirmed ? "Menu confirmed" : menuCd?.label}</p>
               <p className="text-[13px] text-muted">{o.menu_deadline && `${dateTime(o.menu_deadline)} PKT · 72 hours before event`}</p>
               {!o.menu_confirmed && (
                 <form action={confirmMenu}>
                   <input type="hidden" name="event_id" value={o.event_id} />
-                  <ConfirmButton message="Confirm the menu as shown below?">Confirm Menu</ConfirmButton>
+                  <ConfirmButton
+                    title="Confirm this menu?"
+                    message={lines.length ? lines.map((l) => l.item_name).join(", ") + "." : "No dishes have been chosen yet."}
+                    confirmLabel="Confirm menu"
+                    pendingText="Confirming…"
+                  >
+                    Confirm Menu
+                  </ConfirmButton>
                 </form>
               )}
               {locked && <Note>The kitchen has started cooking, so the menu is locked.</Note>}
@@ -140,7 +154,7 @@ export default async function BookingDetails({ params, searchParams }: PageProps
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {o.order_id && (
             <Card title={`Your menu · ${o.menu}`}>
               {["Starter", "Main", "Dessert", "Live Counter"].map((cat) =>
@@ -152,9 +166,8 @@ export default async function BookingDetails({ params, searchParams }: PageProps
                 ) : null,
               )}
               {active && !locked && (
-                <details>
-                  <summary className="w-fit cursor-pointer list-none rounded-md bg-soft px-3 py-2 text-[13px] font-semibold">Change menu</summary>
-                  <form action={swapDish} className="mt-3 flex items-end gap-3">
+                <Disclosure label="Change menu">
+                  <form action={swapDish} className="flex flex-col gap-3 sm:flex-row sm:items-end">
                     <input type="hidden" name="event_id" value={o.event_id} />
                     <Field label="Remove">
                       <Select name="remove" defaultValue="">
@@ -173,13 +186,13 @@ export default async function BookingDetails({ params, searchParams }: PageProps
                     <SubmitButton>Save change</SubmitButton>
                   </form>
                   <div className="mt-2"><Note>Swap a dish for one of the same category to keep the package counts. Changes after the 72-hour deadline need 30% of any increase paid today.</Note></div>
-                </details>
+                </Disclosure>
               )}
             </Card>
           )}
           {bill && (
             <Card title="Bill and balance" right={<Link href={`/client/payments?booking=${o.event_id}`} className="text-[13px] font-semibold text-primary hover:underline">My payments →</Link>}>
-              <dl className="flex flex-col text-[13px]">
+              <dl className="num flex flex-col text-[13px]">
                 <BillRow label="Booking fee" value={money(bill.booking_fee)} />
                 {o.order_id && <BillRow label={`Food · ${bill.billed_guests} portions (${o.guests} guests + ${Number(bill.buffer_pct)}% buffer) × ${money(bill.food_rate)}`} value={money(bill.food_cost)} />}
                 {Number(bill.live_counter_total) > 0 && <BillRow label="Live counters" value={money(bill.live_counter_total)} />}
@@ -194,11 +207,11 @@ export default async function BookingDetails({ params, searchParams }: PageProps
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <Card title="Change history">
             <ul className="flex flex-col gap-2">
               {history.map((h, i) => (
-                <li key={i} className="flex items-center gap-3 text-[13px]">
+                <li key={i} className="flex items-start gap-3 text-[13px] leading-6">
                   <Chip kind="mulberry">{shortDate(h.ts)}</Chip>
                   <span>{h.what}.</span>
                 </li>
@@ -221,7 +234,7 @@ export default async function BookingDetails({ params, searchParams }: PageProps
                     {[1, 2, 3, 4, 5].map((n) => (
                       <label key={n} className="cursor-pointer">
                         <input type="radio" name="rating" value={n} required className="peer sr-only" />
-                        <span className="flex h-9 w-9 items-center justify-center rounded bg-[#f8f0e9] text-sm font-semibold text-muted peer-checked:bg-primary peer-checked:text-on-primary">{n}</span>
+                        <span className="flex h-9 w-9 items-center justify-center rounded bg-[#f8f0e9] text-sm font-semibold text-muted transition-colors duration-150 hover:bg-[#eddcd6] peer-checked:bg-primary peer-checked:text-on-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">{n}</span>
                       </label>
                     ))}
                   </fieldset>
@@ -235,16 +248,16 @@ export default async function BookingDetails({ params, searchParams }: PageProps
             <Card title="Cancelled"><Note>This booking was cancelled. Any refund appears under My payments.</Note></Card>
           )}
         </div>
-      </div>
+      </Enter>
     </>
   );
 }
 
 function BillRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className={strong ? "mt-1 flex justify-between rounded bg-[#eddcd6] px-2.5 py-2 font-semibold" : "flex justify-between rounded px-2.5 py-1.5 odd:bg-[#f9f1ed]"}>
+    <div className={strong ? "mt-1 flex justify-between gap-4 rounded bg-[#eddcd6] px-2.5 py-2 font-semibold" : "flex justify-between gap-4 rounded px-2.5 py-1.5 odd:bg-[#f9f1ed]"}>
       <dt>{label}</dt>
-      <dd>{value}</dd>
+      <dd className="whitespace-nowrap">{value}</dd>
     </div>
   );
 }

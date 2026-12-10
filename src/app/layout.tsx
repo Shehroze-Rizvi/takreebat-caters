@@ -6,7 +6,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"], weight: ["700"] });
 
 export const metadata: Metadata = {
-  title: "Takreebat Caters",
+  title: { default: "Takreebat Caters", template: "%s · Takreebat Caters" },
   description: "Catering and event management",
 };
 

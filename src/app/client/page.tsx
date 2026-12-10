@@ -1,10 +1,14 @@
 import Link from "next/link";
-import { ButtonLink, Card, Chip, Field, Flash, Input, Kpi, Note, PageHeading, Select, Table, Td } from "@/components/ui";
+import { FilterForm } from "@/components/filter-form";
+import { Enter } from "@/components/enter";
+import { ButtonLink, Card, Chip, Field, Input, Kpi, Note, PageHeading, Select, Table, Td } from "@/components/ui";
 import { query, queryOne } from "@/lib/db";
 import { bookingCode, countdown, date, dateTime, money, shortDate } from "@/lib/format";
 import { requireRole } from "@/lib/session";
 
 // Screen 04 · Client dashboard
+export const metadata = { title: "Dashboard" };
+
 export default async function ClientDashboard({ searchParams }: PageProps<"/client">) {
   const s = await requireRole("Client");
   const sp = await searchParams;
@@ -33,8 +37,8 @@ export default async function ClientDashboard({ searchParams }: PageProps<"/clie
        ) d WHERE due_at > now() ORDER BY due_at LIMIT 1`,
       [s.id],
     ),
-    query<{ event_id: number; event_name: string; event_type: string; status: string; start_at: string; location: string }>(
-      `SELECT event_id, event_name, event_type, status, start_at, location FROM v_event_overview
+    query<{ event_id: number; event_name: string; event_type: string; status: string; start_at: string; location: string; client_rating: number | null }>(
+      `SELECT event_id, event_name, event_type, status, start_at, location, client_rating FROM v_event_overview
        WHERE client_id = $1
          AND ($2 = '' OR event_name ILIKE '%' || $2 || '%' OR 'TK-' || lpad(event_id::text, 3, '0') ILIKE '%' || $2 || '%')
          AND ($3 = '' OR status = $3)
@@ -50,9 +54,8 @@ export default async function ClientDashboard({ searchParams }: PageProps<"/clie
   return (
     <>
       <PageHeading eyebrow="Client" title="Dashboard" subtitle="Track bookings, deadlines and payments in one place." />
-      <Flash ok={sp.ok} error={sp.error} />
-      <div className="flex flex-col gap-4">
-        <div className="flex gap-3">
+      <Enter>
+        <div className="grid gap-3 md:grid-cols-3">
           <Kpi label="Upcoming bookings" value={upcoming?.n ?? 0} sub={upcoming?.next ? `Next event: ${shortDate(upcoming.next)}` : "No upcoming events"} />
           <Kpi label="Payment due" value={due ? money(due.amount) : "Nothing due"} sub={due ? `${due.stage} · ${shortDate(due.due_date)}` : "All requested payments are made"} />
           <Kpi
@@ -63,7 +66,7 @@ export default async function ClientDashboard({ searchParams }: PageProps<"/clie
         </div>
 
         <Card title="My bookings" right={<ButtonLink href="/client/book">New Booking</ButtonLink>}>
-          <form className="flex items-end gap-3" action="/client">
+          <FilterForm action="/client" defaults={{ q: "", status: "" }}>
             <Field label="Search"><Input name="q" defaultValue={q} placeholder="Search by event name or booking ID" /></Field>
             <Field label="Status">
               <Select name="status" defaultValue={status}>
@@ -71,9 +74,8 @@ export default async function ClientDashboard({ searchParams }: PageProps<"/clie
                 {["Requested", "Confirmed", "Completed", "Cancelled"].map((x) => <option key={x}>{x}</option>)}
               </Select>
             </Field>
-            <button className="rounded-md bg-soft px-3 py-2 text-[13px] font-semibold">Filter</button>
-          </form>
-          <Table head={["Event / booking ID", "Type", "Date", "Status", "Action"]} empty="No bookings yet. Start with New Booking.">
+          </FilterForm>
+          <Table head={["Event / booking ID", "Type", "Date", "Status", "Action"]} empty={q || status ? "No bookings match this search." : "No bookings yet. Start with New Booking."}>
             {bookings.map((b) => (
               <tr key={b.event_id}>
                 <Td>{b.event_name} · {bookingCode(b.event_id)}</Td>
@@ -82,7 +84,7 @@ export default async function ClientDashboard({ searchParams }: PageProps<"/clie
                 <Td><Chip>{b.status}</Chip></Td>
                 <Td>
                   <ButtonLink href={`/client/bookings/${b.event_id}`} kind="secondary">
-                    {b.status === "Completed" ? "View & rate" : "View booking"}
+                    {b.status === "Completed" && !b.client_rating ? "View & rate" : "View booking"}
                   </ButtonLink>
                 </Td>
               </tr>
@@ -96,7 +98,7 @@ export default async function ClientDashboard({ searchParams }: PageProps<"/clie
           ) : (
             <ul className="flex flex-col gap-2">
               {reminders.map((r, i) => (
-                <li key={i} className="flex items-center gap-3 text-[15px]">
+                <li key={i} className="flex flex-col gap-1.5 text-[15px] sm:flex-row sm:items-center sm:gap-3">
                   <Chip kind={r.reminder_type === "Payment due" ? "amber" : r.reminder_type === "Feedback request" ? "green" : "mulberry"}>{r.reminder_type}</Chip>
                   <Link href={r.reminder_type === "Payment due" ? `/client/payments?booking=${r.event_id}` : `/client/bookings/${r.event_id}`} className="hover:underline">
                     {r.message}
@@ -107,7 +109,7 @@ export default async function ClientDashboard({ searchParams }: PageProps<"/clie
           )}
           <Note>Menus must be confirmed 72 hours before the event and the guest count 5 days before. Times are Pakistan time (PKT).</Note>
         </Card>
-      </div>
+      </Enter>
     </>
   );
 }

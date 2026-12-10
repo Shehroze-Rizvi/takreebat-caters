@@ -13,5 +13,5 @@ export default async function BookingsIndex() {
      LIMIT 1`,
     [s.id],
   );
-  redirect(b ? `/client/bookings/${b.event_id}` : "/client?ok=" + encodeURIComponent("You have no bookings yet."));
+  redirect(b ? `/client/bookings/${b.event_id}` : "/client");
 }

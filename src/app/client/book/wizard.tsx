@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { SubmitButton } from "@/components/form-bits";
-import { Button, Card, Field, Input, Note, Select, cx } from "@/components/ui";
+import { useEffect, useRef, useState } from "react";
+import { ActionForm, SubmitButton } from "@/components/form-bits";
+import { AlertIcon, CheckIcon, Mark } from "@/components/icons";
+import { Button, Card, Field, Input, Note, Select, cx, fieldRow } from "@/components/ui";
 import { createBooking } from "./actions";
 
 export type Venue = { venue_id: number; venue_name: string; city: string; capacity: number; rental_fee: number };
@@ -20,19 +21,32 @@ const CATEGORIES = [
 
 const pkr = (n: number) => `PKR ${Math.round(n).toLocaleString("en-US")}`;
 
-function Steps({ step }: { step: number }) {
+const STEPS = ["Event details", "Menu & counters", "Review & submit"];
+
+/** Progress through the booking. Finished steps can be reopened. */
+function Steps({ step, skipMenu, onOpen }: { step: number; skipMenu: boolean; onOpen: (n: number) => void }) {
   return (
-    <ol className="mb-4 grid grid-cols-3 gap-3">
-      {["Event details", "Menu & counters", "Review & submit"].map((l, i) => (
-        <li key={l} className={cx("rounded-lg px-3 py-2 text-[13px] font-semibold", step === i + 1 ? "bg-primary text-on-primary" : "bg-soft text-ink")}>
-          {String(i + 1).padStart(2, "0")}&nbsp;&nbsp;{l}
-        </li>
-      ))}
+    <ol className="grid grid-cols-3 gap-2 sm:gap-3">
+      {STEPS.map((l, i) => {
+        const n = i + 1;
+        const done = n < step && !(n === 2 && skipMenu);
+        const cls = cx(
+          "btn flex h-full w-full flex-col gap-x-2 rounded-lg px-3 py-2 text-left text-[13px] font-semibold sm:flex-row sm:items-center",
+          n === step ? "bg-primary text-on-primary" : done ? "bg-[#eeddd6] text-primary hover:bg-[#e6d0c7]" : "bg-soft text-muted",
+        );
+        const label = <><span className="num inline-flex items-center">{done ? <CheckIcon /> : String(n).padStart(2, "0")}</span>{n === 2 && skipMenu ? "No menu needed" : l}</>;
+        return (
+          <li key={l} aria-current={n === step ? "step" : undefined}>
+            {done ? <button type="button" onClick={() => onOpen(n)} className={cls}>{label}</button> : <div className={cls}>{label}</div>}
+          </li>
+        );
+      })}
     </ol>
   );
 }
 
-function Toggle({ on, onClick, children, disabled }: { on: boolean; onClick: () => void; children: React.ReactNode; disabled?: boolean }) {
+/** A choice button: round mark for "one of these", tick for "any of these". */
+function Choice({ on, onClick, children, disabled, shape = "dot" }: { on: boolean; onClick: () => void; children: React.ReactNode; disabled?: boolean; shape?: "dot" | "tick" }) {
   return (
     <button
       type="button"
@@ -40,13 +54,36 @@ function Toggle({ on, onClick, children, disabled }: { on: boolean; onClick: () 
       disabled={disabled}
       aria-pressed={on}
       className={cx(
-        "flex-1 rounded-lg px-3 py-2 text-left text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-40",
-        on ? "bg-primary text-on-primary" : "bg-soft text-ink hover:bg-[#e8dcd3]",
+        "btn flex min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-semibold leading-[17px]",
+        on ? "bg-primary text-on-primary hover:bg-[#5a2e38]" : "bg-soft text-ink hover:bg-[#e8dcd3]",
       )}
     >
-      {children}
+      <Mark on={on} shape={shape} />
+      <span className="min-w-0">{children}</span>
     </button>
   );
+}
+
+/** Pinned to the bottom of the window: running total, what is missing, and the way on. */
+function ActionBar({ total, error, back, children }: { total: string; error: string | null; back?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="sticky bottom-3 z-10 rounded-xl border border-line bg-surface px-[18px] py-3.5 shadow-[0_8px_28px_rgb(38_20_31/0.14)]">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        {back}
+        <div className="min-w-0 flex-1 basis-52">
+          <div role="alert">
+            {error && <p className="pop flex items-start gap-2 text-[13px] font-semibold leading-[18px] text-danger"><span className="mt-px"><AlertIcon /></span>{error}</p>}
+          </div>
+          {!error && <p className="text-[13px] text-muted">Current estimate <span className="num ml-1 text-[17px] font-semibold text-ink">{total}</span></p>}
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Count({ children, full }: { children: React.ReactNode; full?: boolean }) {
+  return <span className={cx("num rounded-xl px-2 py-1 text-xs font-semibold leading-4 transition-colors duration-200", full ? "bg-[#dce8db] text-[#345141]" : "bg-[#eeddd6] text-primary")}>{children}</span>;
 }
 
 export function BookingWizard(props: { venues: Venue[]; packages: Pkg[]; items: MenuItem[]; discountPct: number; standaloneCharge: number; today: string; nowMs: number }) {
@@ -63,6 +100,27 @@ export function BookingWizard(props: { venues: Venue[]; packages: Pkg[]; items: 
   const [menu, setMenu] = useState<MenuChoice>(packages[0]?.package_id ?? "custom");
   const [chosen, setChosen] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const top = useRef<HTMLDivElement>(null);
+  const shown = useRef(1);
+
+  // A new step starts at its top, for the eye and for the keyboard.
+  useEffect(() => {
+    if (shown.current === step) return;
+    shown.current = step;
+    window.scrollTo(0, 0);
+    top.current?.focus({ preventScroll: true });
+  }, [step]);
+
+  function open(n: number) {
+    setError(null);
+    setStep(n);
+  }
+
+  /** Says what is wrong and puts the cursor in the field that needs it. */
+  function ask(message: string, field?: string) {
+    setError(message);
+    if (field) document.getElementById(field)?.focus();
+  }
 
   const pkg = typeof menu === "number" ? packages.find((p) => p.package_id === menu) ?? null : null;
   const venue = venues.find((v) => v.venue_id === venueId) ?? null;
@@ -110,12 +168,16 @@ export function BookingWizard(props: { venues: Venue[]; packages: Pkg[]; items: 
   function next() {
     setError(null);
     if (step === 1) {
-      if (!name.trim()) return setError("Give your event a name, e.g. “Mehndi at Gulberg Hall”.");
-      if (!day || day < today) return setError("Choose an event date from today onwards.");
-      if (!guests || guests < 1) return setError("Enter the number of guests.");
-      if (kind === "Private" && !venue) return setError("Choose a venue.");
-      if (kind === "Private" && venue && guests > venue.capacity) return setError(`${venue.venue_name} holds up to ${venue.capacity} guests.`);
-      if (kind === "Catering Only" && !address.trim()) return setError("Enter the address where the food should be served.");
+      if (!name.trim()) return ask("Give your event a name, e.g. “Mehndi at Gulberg Hall”.", "b-name");
+      if (!day || day < today) return ask("Choose an event date from today onwards.", "b-day");
+      if (!start) return ask("Choose a start time.", "b-start");
+      if (!end) return ask("Choose an end time.", "b-end");
+      if (end === start) return ask("The end time must be different from the start time.", "b-end");
+      if (hoursAway <= 0) return ask("That start time has already passed. Choose a later time or date.", "b-start");
+      if (!Number.isInteger(guests) || guests < 1) return ask("Enter the number of guests.", "b-guests");
+      if (kind === "Private" && !venue) return ask("Choose a venue.", "b-venue");
+      if (kind === "Private" && venue && guests > venue.capacity) return ask(`${venue.venue_name} holds up to ${venue.capacity} guests. Choose a larger venue or fewer guests.`, "b-guests");
+      if (kind === "Catering Only" && !address.trim()) return ask("Enter the address where the food should be served.", "b-address");
       if (kind === "Catering Only" && !catering) return setError("Catering Only needs a menu: choose a package or a custom menu.");
       return setStep(catering ? 2 : 3);
     }
@@ -131,120 +193,125 @@ export function BookingWizard(props: { venues: Venue[]; packages: Pkg[]; items: 
 
   const grouped = (cat: MenuItem["category"]) => items.filter((i) => i.category === cat);
 
+  const chooseMenu = (m: MenuChoice) => {
+    if (m === menu) return;
+    setError(null);
+    setMenu(m);
+    setChosen([]);
+  };
+  const menuNote = pkg
+    ? `${pkr(pkg.price_per_item)} per dish per guest · ${pkg.starter_count} starters, ${pkg.main_count} mains, ${pkg.dessert_count} dessert${pkg.dessert_count === 1 ? "" : "s"}, up to ${pkg.live_counter_count} live counter${pkg.live_counter_count === 1 ? "" : "s"}.`
+    : menu === "custom"
+      ? "Each dish has its own per-guest price. Live counters are a flat fee."
+      : "Venue booking only.";
+
   return (
-    <div className="flex flex-col gap-4">
-      <Steps step={step} />
-      {error && <Note tone="error">{error}</Note>}
+    <div ref={top} tabIndex={-1} aria-label={`Step ${step} of 3: ${STEPS[step - 1]}`} role="group" className="flex flex-col gap-4 outline-none">
+      <Steps step={step} skipMenu={!catering} onOpen={open} />
 
       {step === 1 && (
-        <>
+        <div className="enter flex flex-col gap-4">
           <Card title="Event details">
-            <div className="flex gap-3">
-              <Toggle on={kind === "Private"} onClick={() => setKind("Private")}>{kind === "Private" ? "◉" : "○"}&nbsp;&nbsp;Private event</Toggle>
-              <Toggle on={kind === "Catering Only"} onClick={() => { setKind("Catering Only"); if (menu === "none") setMenu(packages[0]?.package_id ?? "custom"); }}>
-                {kind === "Catering Only" ? "◉" : "○"}&nbsp;&nbsp;Catering Only
-              </Toggle>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Choice on={kind === "Private"} onClick={() => setKind("Private")}>Private event</Choice>
+              <Choice on={kind === "Catering Only"} onClick={() => { setKind("Catering Only"); if (menu === "none") chooseMenu(packages[0]?.package_id ?? "custom"); }}>Catering Only</Choice>
             </div>
-            <Field label="Event name"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Mehndi at Gulberg Hall" maxLength={150} /></Field>
-            <div className="flex gap-3">
-              <Field label="Event date"><Input type="date" min={today} value={day} onChange={(e) => setDay(e.target.value)} /></Field>
-              <Field label="Start time"><Input type="time" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
-              <Field label="End time" hint={end <= start ? "Ends after midnight" : undefined}><Input type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
-              <Field label="Guest count"><Input type="number" min={1} value={guests || ""} onChange={(e) => setGuests(Number(e.target.value))} /></Field>
+            <Field label="Event name"><Input id="b-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Mehndi at Gulberg Hall" maxLength={150} /></Field>
+            <div className={fieldRow}>
+              <Field label="Event date"><Input id="b-day" type="date" min={today} value={day} onChange={(e) => setDay(e.target.value)} /></Field>
+              <Field label="Start time"><Input id="b-start" type="time" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
+              <Field label="End time" hint={start && end && end < start ? "Ends after midnight" : undefined}><Input id="b-end" type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
+              <Field label="Guest count"><Input id="b-guests" type="number" inputMode="numeric" min={1} step={1} value={guests || ""} onChange={(e) => setGuests(Number(e.target.value))} /></Field>
             </div>
-            <div className="flex gap-3">
+            <div className={fieldRow}>
               <Field label="Private · Venue">
-                <Select disabled={kind !== "Private"} value={venueId} onChange={(e) => setVenueId(Number(e.target.value))}>
+                <Select id="b-venue" disabled={kind !== "Private"} value={venueId} onChange={(e) => setVenueId(Number(e.target.value))}>
                   {venues.map((v) => <option key={v.venue_id} value={v.venue_id}>{v.venue_name}, {v.city} · up to {v.capacity} guests</option>)}
                 </Select>
               </Field>
               <Field label="Catering Only · Service address">
-                <Input disabled={kind !== "Catering Only"} value={address} onChange={(e) => setAddress(e.target.value)} placeholder={kind === "Catering Only" ? "Street address, area, city" : "Shown for Catering Only; no venue"} />
+                <Input id="b-address" disabled={kind !== "Catering Only"} maxLength={255} value={address} onChange={(e) => setAddress(e.target.value)} placeholder={kind === "Catering Only" ? "Street address, area, city" : "Shown for Catering Only; no venue"} />
               </Field>
             </div>
             <Note>A venue cannot be double booked on the same date. Private events may be booked without catering.</Note>
           </Card>
           <Card title="Package or custom menu">
-            <div className="flex gap-3">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
               {packages.map((p) => (
-                <Toggle key={p.package_id} on={menu === p.package_id} onClick={() => { setMenu(p.package_id); setChosen([]); }}>{p.package_name}</Toggle>
+                <Choice key={p.package_id} on={menu === p.package_id} onClick={() => chooseMenu(p.package_id)}>{p.package_name}</Choice>
               ))}
-              <Toggle on={menu === "custom"} onClick={() => { setMenu("custom"); setChosen([]); }}>Custom menu</Toggle>
-              <Toggle on={menu === "none"} disabled={kind === "Catering Only"} onClick={() => { setMenu("none"); setChosen([]); }}>No catering</Toggle>
+              <Choice on={menu === "custom"} onClick={() => chooseMenu("custom")}>Custom menu</Choice>
+              <Choice on={menu === "none"} disabled={kind === "Catering Only"} onClick={() => chooseMenu("none")}>No catering</Choice>
             </div>
-            <p className="text-[13px] text-muted">
-              {pkg
-                ? `${pkg.package_name} selected · ${pkr(pkg.price_per_item)} per dish per guest · ${pkg.starter_count} starters, ${pkg.main_count} mains, ${pkg.dessert_count} dessert${pkg.dessert_count === 1 ? "" : "s"}, up to ${pkg.live_counter_count} live counter${pkg.live_counter_count === 1 ? "" : "s"}.`
-                : menu === "custom"
-                  ? "Custom menu · each dish has its own per-guest price. Live counters are a flat fee."
-                  : "No catering · venue booking only."}
-            </p>
+            <p key={String(menu)} className="pop num text-[13px] leading-[18px] text-muted">{menuNote}</p>
           </Card>
-          <Card>
-            <div className="flex items-center justify-between">
-              <p className="text-[15px] font-semibold">Current estimate · {pkr(bill.total)} · itemized in step 03</p>
-              <Button onClick={next}>{catering ? "Continue to menu" : "Review price"}</Button>
-            </div>
-          </Card>
-        </>
+          <ActionBar total={pkr(bill.total)} error={error}>
+            <Button type="button" onClick={next}>{catering ? "Continue to menu" : "Review price"}</Button>
+          </ActionBar>
+        </div>
       )}
 
       {step === 2 && (
-        <>
-          <Card title={pkg ? `${pkg.package_name} package` : "Custom menu"} right={late ? <span className="text-xs font-semibold text-danger">Less than 72 hours away: complete the menu now</span> : undefined}>
+        <div className="enter flex flex-col gap-4">
+          {late && pkg && <Note tone="error">Your event is less than 72 hours away, so the full menu is needed now.</Note>}
+          <Card title={pkg ? `${pkg.package_name} package` : "Custom menu"}>
             {CATEGORIES.map((c) => (
-              <div key={c.key} className="flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-[15px] font-semibold">{c.label}</h3>
-                  <span className="rounded-xl bg-[#eeddd6] px-2 py-1 text-xs font-semibold text-primary">
-                    {pkg ? `${countOf(c.key)} of ${c.count(pkg)} ${c.label.toLowerCase()} selected` : `${countOf(c.key)} selected`}
-                  </span>
+              <fieldset key={c.key} className="mt-1 min-w-0">
+                <legend className="float-left mb-2 text-[15px] font-semibold leading-6">{c.label}</legend>
+                <div className="mb-2 flex justify-end">
+                  <Count full={pkg ? countOf(c.key) === c.count(pkg) : false}>
+                    {pkg ? `${countOf(c.key)} of ${c.count(pkg)} selected` : `${countOf(c.key)} selected`}
+                  </Count>
                 </div>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="clear-both grid gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3">
                   {grouped(c.key).map((i) => {
                     const on = chosen.includes(i.item_id);
                     return (
-                      <button key={i.item_id} type="button" aria-pressed={on} onClick={() => toggleItem(i)}
-                        className={cx("rounded-lg px-3 py-2 text-left text-[13px] font-semibold", on ? "bg-primary text-on-primary" : "bg-soft hover:bg-[#e8dcd3]")}>
-                        {on ? "✓" : "○"}&nbsp;&nbsp;{i.item_name}
-                        {!pkg && <span className={cx("ml-1 font-normal", on ? "text-nav-ink" : "text-muted")}>· {pkr(i.price_per_head ?? 0)}/guest</span>}
-                      </button>
+                      <Choice key={i.item_id} on={on} shape="tick" onClick={() => toggleItem(i)}>
+                        {i.item_name}
+                        {!pkg && <span className={cx("num font-normal", on ? "text-nav-ink" : "text-muted")}> · {pkr(i.price_per_head ?? 0)}/guest</span>}
+                      </Choice>
                     );
                   })}
                 </div>
-              </div>
+              </fieldset>
             ))}
           </Card>
-          <Card title="Live Counters" right={pkg ? <span className="rounded-xl bg-[#eeddd6] px-2 py-1 text-xs font-semibold text-primary">{counters.length} of {pkg.live_counter_count} allowed</span> : undefined}>
-            <div className="grid grid-cols-2 gap-3">
+          <Card title="Live Counters" right={<Count>{pkg ? `${counters.length} of up to ${pkg.live_counter_count}` : `${counters.length} selected`}</Count>}>
+            <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
               {grouped("Live Counter").map((i) => {
                 const on = chosen.includes(i.item_id);
                 return (
-                  <button key={i.item_id} type="button" aria-pressed={on} onClick={() => toggleItem(i)}
-                    className={cx("rounded-lg px-3 py-2 text-left text-[13px] font-semibold", on ? "bg-primary text-on-primary" : "bg-soft hover:bg-[#e8dcd3]")}>
-                    {on ? "✓" : "○"}&nbsp;&nbsp;{i.item_name} · {pkr(i.flat_fee ?? 0)} flat
-                  </button>
+                  <Choice key={i.item_id} on={on} shape="tick" onClick={() => toggleItem(i)}>
+                    {i.item_name}<span className={cx("num font-normal", on ? "text-nav-ink" : "text-muted")}> · {pkr(i.flat_fee ?? 0)} flat</span>
+                  </Choice>
                 );
               })}
             </div>
             <Note>Each live counter is a flat fee, not a per-guest charge.</Note>
           </Card>
-          <div className="flex justify-between">
-            <Button kind="secondary" onClick={() => setStep(1)}>Back to event details</Button>
-            <Button onClick={next}>Review price</Button>
-          </div>
-        </>
+          <ActionBar total={pkr(bill.total)} error={error} back={<Button type="button" kind="secondary" onClick={() => open(1)}>Back</Button>}>
+            <Button type="button" onClick={next}>Review price</Button>
+          </ActionBar>
+        </div>
       )}
 
       {step === 3 && (
-        <form action={createBooking} className="flex flex-col gap-4">
+        <ActionForm action={createBooking} className="enter flex flex-col gap-4">
           {Object.entries({
             event_type: kind, event_name: name.trim(), day, start, end, guests: String(guests),
             venue_id: kind === "Private" ? String(venueId) : "", address: kind === "Catering Only" ? address.trim() : "",
             menu: String(menu), items: chosen.join(","),
           }).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-          <Card title="Estimated total" right={<span className="rounded-xl bg-[#eeddd6] px-2 py-1 text-xs font-semibold text-primary">PKR · estimate</span>}>
-            <dl className="flex flex-col text-[15px]">
+          <Card title={name.trim()} right={<Count>{kind}</Count>}>
+            <p className="num text-[13px] leading-5 text-muted">
+              {new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`))}
+              {" · "}{start} – {end}{end < start ? " (next day)" : ""} PKT · {guests} guests · {kind === "Private" ? venue?.venue_name : address.trim()}
+            </p>
+            {catering && <p className="text-[13px] leading-5"><span className="font-semibold">{pkg ? `${pkg.package_name} package` : "Custom menu"}:</span> {chosenItems.map((i) => i.item_name).join(" · ")}</p>}
+          </Card>
+          <Card title="Estimated total" right={<Count>PKR · estimate</Count>}>
+            <dl className="num flex flex-col text-[15px]">
               <Row label={kind === "Private" ? `Booking fee · ${venue?.venue_name ?? ""}` : "Standalone service charge (quoted, may be adjusted)"} value={pkr(bill.fee)} />
               {catering && (
                 <Row
@@ -253,22 +320,21 @@ export function BookingWizard(props: { venues: Venue[]; packages: Pkg[]; items: 
                 />
               )}
               {counters.map((c) => <Row key={c.item_id} label={`Live counter · ${c.item_name}`} value={pkr(c.flat_fee ?? 0)} />)}
-              {discountPct > 0 && <Row label={`Repeat-client discount · ${discountPct}% of fee, food and counters`} value={`− ${pkr(bill.discount)}`} />}
-              <div className="mt-1 flex justify-between rounded bg-[#eddcd6] px-2.5 py-3 text-lg font-semibold">
+              {discountPct > 0 && <Row label={`Repeat-client discount · ${discountPct}%${catering ? " of fee, food and counters" : " of the booking fee"}`} value={`− ${pkr(bill.discount)}`} />}
+              <div className="mt-1 flex flex-wrap justify-between gap-x-4 rounded bg-[#eddcd6] px-2.5 py-3 text-lg font-semibold">
                 <dt>Estimated total</dt><dd>{pkr(bill.total)}</dd>
               </div>
             </dl>
           </Card>
           <Card title="How this estimate is calculated">
-            <Note>Food buffer: 10% for 100 guests or more, 5% below 100. {catering ? `${guests} guests become ${bill.billed} billable portions.` : ""}</Note>
-            <Note>Repeat-client discount: 3% from your 3rd booking, 10% from your 5th{discountPct ? ` — you get ${discountPct}%` : ""}.</Note>
+            {catering && <Note>Food buffer: 10% for 100 guests or more, 5% below 100. {guests} guests become {bill.billed} billable portions.</Note>}
+            <Note>Repeat-client discount: 3% from your 3rd booking, 10% from your 5th{discountPct ? `. You get ${discountPct}%` : ""}.</Note>
             <Note>Payments: 30% advance once an event manager accepts the request, up to 80% when the guest count is confirmed (5 days before), and the rest on the event day.</Note>
           </Card>
-          <div className="flex justify-between">
-            <Button type="button" kind="secondary" onClick={() => setStep(catering ? 2 : 1)}>{catering ? "Back to menu" : "Back to event details"}</Button>
+          <ActionBar total={pkr(bill.total)} error={null} back={<Button type="button" kind="secondary" onClick={() => open(catering ? 2 : 1)}>Back</Button>}>
             <SubmitButton pendingText="Sending request…">Submit booking request</SubmitButton>
-          </div>
-        </form>
+          </ActionBar>
+        </ActionForm>
       )}
     </div>
   );
@@ -276,9 +342,9 @@ export function BookingWizard(props: { venues: Venue[]; packages: Pkg[]; items: 
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between rounded px-2.5 py-2 odd:bg-[#f9f1ed]">
+    <div className="flex justify-between gap-4 rounded px-2.5 py-2 odd:bg-[#f9f1ed]">
       <dt>{label}</dt>
-      <dd className="font-semibold">{value}</dd>
+      <dd className="whitespace-nowrap font-semibold">{value}</dd>
     </div>
   );
 }

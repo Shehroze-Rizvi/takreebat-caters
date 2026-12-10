@@ -1,16 +1,23 @@
 import { ConfirmButton, SubmitButton } from "@/components/form-bits";
-import { ButtonLink, Card, Chip, Field, Flash, Input, Kpi, Note, PageHeading, Select, Sub, Table, Td } from "@/components/ui";
+import { FilterForm } from "@/components/filter-form";
+import { Modal, ModalClose } from "@/components/modal";
+import { Enter } from "@/components/enter";
+import { ButtonLink, Card, Chip, Field, Input, Kpi, Note, PageHeading, Select, Sub, Table, Td } from "@/components/ui";
 import { query, queryOne } from "@/lib/db";
 import { bookingCode, date, monthLabel, money, plural, todayPk } from "@/lib/format";
+import { readFlash } from "@/lib/flash";
 import { requireRole } from "@/lib/session";
 import { cancelBooking, reviewPayment, runDailyJob, sendRefund } from "./actions";
 
 const STAGE: Record<string, string> = { Advance: "Advance (30%)", "Guest Confirmation": "Guest Confirmation (to 80%)", Final: "Final (remainder)", "Change Advance": "Change Advance" };
 
 // Screen 20 · Payments review — Finance
+export const metadata = { title: "Payments review" };
+
 export default async function PaymentsReview({ searchParams }: PageProps<"/finance">) {
   await requireRole("Finance");
   const sp = await searchParams;
+  const flash = await readFlash();
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const show = sp.show === "all" ? "all" : "outstanding";
   const cancelId = typeof sp.cancel === "string" ? Number(sp.cancel) : null;
@@ -49,14 +56,16 @@ export default async function PaymentsReview({ searchParams }: PageProps<"/finan
        WHERE p.stage = 'Refund' AND p.status IN ('Sent','Submitted') ORDER BY p.created_at`,
     ),
   ]);
+  // The list as it is filtered now, so opening and closing a dialog keeps the filter.
+  const filter = new URLSearchParams({ ...(q && { q }), ...(show === "all" && { show }) }).toString();
+  const listHref = filter ? `/finance?${filter}` : "/finance";
   const cancelling = cancelId ? balances.find((b) => b.event_id === cancelId) ?? null : null;
 
   return (
     <>
       <PageHeading eyebrow="Finance" title="Payments review" subtitle="Approve client payments, track balances and send refunds." />
-      <Flash ok={sp.ok} error={sp.error} />
-      <div className="flex flex-col gap-4">
-        <div className="flex gap-3">
+      <Enter>
+        <div className="grid gap-3 md:grid-cols-3">
           <Kpi label="Awaiting review" value={plural(kpi?.n_sub ?? 0, "payment")} sub={`${money(kpi?.sum_sub)} reported by clients`} />
           <Kpi label="Due in the next 7 days" value={money(kpi?.sum_due)} sub={`${plural(kpi?.n_due ?? 0, "request")} sent to clients`} />
           <Kpi label="Received this month" value={money(kpi?.received)} sub={`${monthLabel(todayPk())} · net of refunds`} />
@@ -74,8 +83,17 @@ export default async function PaymentsReview({ searchParams }: PageProps<"/finan
                 <Td>
                   <form action={reviewPayment} className="flex gap-2">
                     <input type="hidden" name="payment_id" value={p.payment_id} />
-                    <SubmitButton name="decision" value="approve" pendingText="…">Approve</SubmitButton>
-                    <ConfirmButton kind="secondary" name="decision" value="discard" pendingText="…" message="Discard this payment? The client is asked to pay this instalment again.">
+                    <SubmitButton name="decision" value="approve" pendingText="Approving…">Approve</SubmitButton>
+                    <ConfirmButton
+                      kind="secondary"
+                      name="decision"
+                      value="discard"
+                      danger
+                      pendingText="Discarding…"
+                      title="Discard this payment?"
+                      message={`${p.client_name} will be asked to pay the ${money(p.amount)} ${p.stage} instalment again.`}
+                      confirmLabel="Discard payment"
+                    >
                       Discard
                     </ConfirmButton>
                   </form>
@@ -87,7 +105,7 @@ export default async function PaymentsReview({ searchParams }: PageProps<"/finan
         </Card>
 
         <Card title="Balances by booking" right={<Chip kind="mulberry">{plural(balances.length, "booking")}</Chip>}>
-          <form action="/finance" className="flex items-end gap-3">
+          <FilterForm action="/finance" defaults={{ q: "", show: "outstanding" }}>
             <Field label="Search"><Input name="q" defaultValue={q} placeholder="Search by event, client or booking ID" /></Field>
             <Field label="Balance">
               <Select name="show" defaultValue={show}>
@@ -95,9 +113,8 @@ export default async function PaymentsReview({ searchParams }: PageProps<"/finan
                 <option value="all">All client bookings</option>
               </Select>
             </Field>
-            <button className="rounded-md bg-soft px-3 py-2 text-[13px] font-semibold">Filter</button>
-          </form>
-          <Table head={["Booking", "Event date", "Booking total", "Approved", "Balance", "Next due", ""]} empty="No bookings with a balance.">
+          </FilterForm>
+          <Table head={["Booking", "Event date", "Booking total", "Approved", "Balance", "Next due", ""]} empty={q ? "No bookings match this search." : "No bookings with a balance."}>
             {balances.map((b) => (
               <tr key={b.event_id}>
                 <Td><span className="font-semibold">{bookingCode(b.event_id)} · {b.event_name}</span><Sub>{b.client_name} · {b.status}</Sub></Td>
@@ -112,16 +129,22 @@ export default async function PaymentsReview({ searchParams }: PageProps<"/finan
                 </Td>
                 <Td>
                   {(b.status === "Requested" || b.status === "Confirmed") && (
-                    <ButtonLink href={`/finance?cancel=${b.event_id}`} kind="danger" scroll={false}>Cancel</ButtonLink>
+                    <ButtonLink href={`${listHref}${filter ? "&" : "?"}cancel=${b.event_id}`} kind="danger" scroll={false}>Cancel</ButtonLink>
                   )}
                 </Td>
               </tr>
             ))}
           </Table>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col items-start justify-between gap-3 md:flex-row md:items-center">
             <Note>Balance = booking total − approved payments + approved refunds. Only Approved payments count as money received.</Note>
             <form action={runDailyJob}>
-              <ConfirmButton kind="secondary" message="Run today's daily job now? It cancels overdue requests, confirms guest counts at the 5-day deadline and requests due payments.">
+              <ConfirmButton
+                kind="secondary"
+                title="Run the daily job now?"
+                message="It cancels requests whose advance is overdue, confirms guest counts at the 5-day deadline and requests the payments that are due."
+                confirmLabel="Run daily job"
+                pendingText="Running…"
+              >
                 Run daily job
               </ConfirmButton>
             </form>
@@ -141,33 +164,38 @@ export default async function PaymentsReview({ searchParams }: PageProps<"/finan
                     <Select name="method" defaultValue="Bank Transfer" className="w-40">
                       {["Bank Transfer", "Cash", "Card", "Mobile Wallet"].map((m) => <option key={m}>{m}</option>)}
                     </Select>
-                    <ConfirmButton message="Confirm the refund has been sent to the client?">Mark refund sent</ConfirmButton>
+                    <ConfirmButton
+                      title="Refund sent?"
+                      message={`This records that ${money(r.amount)} has been returned to ${r.client_name}. It cannot be changed afterwards.`}
+                      confirmLabel="Yes, it was sent"
+                    >Mark refund sent</ConfirmButton>
                   </form>
                 </Td>
               </tr>
             ))}
           </Table>
         </Card>
-      </div>
+      </Enter>
 
       {cancelling && (
-        <div className="fixed inset-0 z-20 flex items-center justify-center bg-ink/40 p-6" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
-          <form action={cancelBooking} className="flex w-[500px] flex-col gap-3 rounded-2xl bg-surface p-6 shadow-xl">
+        <Modal key={cancelling.event_id} closeHref={listHref} labelledBy="cancel-title" width={500}>
+          <form action={cancelBooking} className="flex flex-col gap-3">
             <input type="hidden" name="event_id" value={cancelling.event_id} />
             <p className="eyebrow text-primary">Cancel booking</p>
+            {flash?.tone === "error" && <div role="alert"><Note tone="error">{flash.text}</Note></div>}
             <h2 id="cancel-title" className="font-display text-[25px] font-bold leading-[33px]">{cancelling.event_name} · {bookingCode(cancelling.event_id)}</h2>
             <p className="text-[15px] text-muted">
-              {cancelling.client_name} has paid {money(cancelling.paid)}. Every open payment request is withdrawn and the venue date is released.
+              {cancelling.client_name} has paid {money(cancelling.paid)}. Every open payment request is withdrawn and the date is released. This cannot be undone.
             </p>
             <Field label="Refund to the client (PKR)" hint={`At most ${money(cancelling.paid)} — the money actually received. Leave 0 to keep the advance.`}>
               <Input type="number" name="refund" min={0} max={Number(cancelling.paid)} defaultValue={0} />
             </Field>
             <div className="flex gap-2">
-              <ConfirmButton kind="danger" message="Cancel this booking? This cannot be undone.">Cancel booking</ConfirmButton>
-              <ButtonLink href="/finance" kind="secondary" scroll={false}>Keep booking</ButtonLink>
+              <SubmitButton kind="dangerSolid" pendingText="Cancelling…">Cancel booking</SubmitButton>
+              <ModalClose kind="secondary">Keep booking</ModalClose>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
     </>
   );

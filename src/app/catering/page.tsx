@@ -1,10 +1,14 @@
 import Link from "next/link";
-import { Card, Chip, Field, Flash, Input, Note, PageHeading, Select, Sub, Table, Td } from "@/components/ui";
+import { FilterForm } from "@/components/filter-form";
+import { Enter } from "@/components/enter";
+import { Card, Chip, Field, Input, Note, PageHeading, Select, Sub, Table, Td } from "@/components/ui";
 import { query } from "@/lib/db";
-import { bookingCode, date } from "@/lib/format";
+import { bookingCode, date, plural } from "@/lib/format";
 import { requireRole } from "@/lib/session";
 
 // Screen 16 · Catering orders list
+export const metadata = { title: "Catering orders" };
+
 export default async function CateringOrders({ searchParams }: PageProps<"/catering">) {
   const s = await requireRole("Catering Manager");
   const sp = await searchParams;
@@ -33,10 +37,9 @@ export default async function CateringOrders({ searchParams }: PageProps<"/cater
   return (
     <>
       <PageHeading eyebrow="Catering Manager" title="Catering orders list" subtitle="Review guest counts and preparation status by event." />
-      <Flash ok={sp.ok} error={sp.error} />
-      <div className="flex flex-col gap-4">
-        <Card title="Catering orders" right={<Chip kind="mulberry">{`${orders.length} orders`}</Chip>}>
-          <form action="/catering" className="flex items-end gap-3">
+      <Enter>
+        <Card title="Catering orders" right={<Chip kind="mulberry">{plural(orders.length, "order")}</Chip>}>
+          <FilterForm action="/catering" defaults={{ q: "", prep: "", scope: "upcoming" }}>
             <Field label="Search"><Input name="q" defaultValue={q} placeholder="Search by event or booking ID" /></Field>
             <Field label="Preparation status">
               <Select name="prep" defaultValue={prep}>
@@ -50,8 +53,7 @@ export default async function CateringOrders({ searchParams }: PageProps<"/cater
                 <option value="all">All orders</option>
               </Select>
             </Field>
-            <button className="rounded-md bg-soft px-3 py-2 text-[13px] font-semibold">Filter</button>
-          </form>
+          </FilterForm>
           <Table head={["Event", "Event date", "Guest count", "Portions to cook", "Preparation"]} empty="No catering orders match.">
             {orders.map((o) => (
               <tr key={o.order_id}>
@@ -63,7 +65,7 @@ export default async function CateringOrders({ searchParams }: PageProps<"/cater
                 <Td>{o.guests}</Td>
                 <Td>{o.billed_guests}</Td>
                 <Td>
-                  <span className="flex items-center gap-2">
+                  <span className="flex flex-wrap items-center gap-2">
                     <Chip>{o.prep_status}</Chip>
                     {o.prep_status === "Not Started" && o.status === "Requested" && <Chip kind="amber">Booking not confirmed</Chip>}
                     {o.prep_status === "Not Started" && o.ready && <Chip kind="green">Ready to cook</Chip>}
@@ -74,7 +76,7 @@ export default async function CateringOrders({ searchParams }: PageProps<"/cater
           </Table>
         </Card>
         <Note>Only events with catering appear here. Guest count excludes the food buffer; portions to cook include it (10% for 100 guests or more, 5% below).</Note>
-      </div>
+      </Enter>
     </>
   );
 }

@@ -30,12 +30,36 @@ const MESSAGES: Record<string, string> = {
   chk_expense_amount: "The amount must be more than zero.",
 };
 
+// Trigger messages that mention columns or row numbers, reworded for people.
+const REWORD: [RegExp, string][] = [
+  [/^max_guests (\d+) exceeds the venue capacity of (\d+)$/, "This venue holds up to $2 guests, so $1 is too many."],
+  [/^max_guests (\d+) is below the (\d+) guests already booked$/, "$2 guests are already booked, so the limit cannot go down to $1."],
+  [/^guest_count (\d+) exceeds the event limit of (\d+).*$/, "The event is limited to $2 guests, so $1 is too many. Raise the guest limit first."],
+  [/^Event \d+ is full \((\d+) of (\d+) places taken\)$/, "The event is full: all $2 places are taken."],
+  [/^Confirmed menu of order \d+ must have exactly (.+) \(has (\d+), (\d+), (\d+)\)$/, "The menu must have exactly $1. It has $2, $3 and $4 now."],
+  [/^Order \d+ has (.+); (\w+) allows at most (\d+), (\d+), (\d+), (\d+)$/, "The $2 package allows up to $3 starters, $4 mains, $5 desserts and $6 live counters. This change would make it $1."],
+  [/^Confirmed custom menu of order \d+ has no dishes$/, "Choose at least one dish before confirming the menu."],
+  [/^Payment \d+ is not waiting for payment.*$/, "This payment has already been submitted or withdrawn."],
+  [/^Payment \d+ is not waiting for review.*$/, "This payment has already been reviewed."],
+  [/^Event \d+ still has ([\d.]+) outstanding.*$/, "PKR $1 is still owed, so the event cannot be completed yet."],
+  [/^Event \d+ ends at .*$/, "The event has not ended yet, so it cannot be completed."],
+  [/^Event \d+ cannot be cancelled.*$/, "This booking can no longer be cancelled."],
+  [/^Refund ([\d.]+) is more than the ([\d.]+) actually received$/, "The refund cannot be more than the PKR $2 received."],
+  [/^Order \d+ can no longer be changed.*$/, "This booking can no longer be changed."],
+  [/^Event \d+ is (\w+) or already over; no new attendees$/, "This event is over or cancelled, so nobody can be added."],
+];
+
+function reword(message: string): string {
+  for (const [pattern, text] of REWORD) if (pattern.test(message)) return message.replace(pattern, text);
+  return message;
+}
+
 type PgError = { code?: string; constraint?: string; message?: string };
 
 export function friendlyError(err: unknown): string {
   const e = (err ?? {}) as PgError;
   if (e.constraint && MESSAGES[e.constraint]) return MESSAGES[e.constraint];
-  if (e.constraint && /^(trg_|sp_|fn_)/.test(e.constraint) && e.message) return e.message;
+  if (e.constraint && /^(trg_|sp_|fn_)/.test(e.constraint) && e.message) return reword(e.message);
   if (e.code === "P0001" && e.message) return e.message; // RAISE EXCEPTION without a constraint
   if (e.code === "23514" || e.code === "23505" || e.code === "23503") {
     return `This change breaks a booking rule${e.constraint ? ` (${e.constraint})` : ""}.`;

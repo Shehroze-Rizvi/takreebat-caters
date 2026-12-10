@@ -1,10 +1,10 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { STANDALONE_SERVICE_CHARGE } from "@/lib/config";
 import { queryOne } from "@/lib/db";
 import { attempt } from "@/lib/errors";
-import { back, num, str } from "@/lib/flash";
+import { go, num, str } from "@/lib/flash";
+import type { FormState } from "@/lib/form-state";
 import { requireRole } from "@/lib/session";
 
 /** "2026-12-19" + "23:00" → "2026-12-20 01:00" when the end time is past midnight. */
@@ -16,7 +16,7 @@ function endTimestamp(day: string, start: string, end: string): string {
 }
 
 /** Screen 07 · Submit booking request → sp_create_booking (status Requested). */
-export async function createBooking(form: FormData) {
+export async function createBooking(_: FormState, form: FormData): Promise<FormState> {
   const s = await requireRole("Client");
   const type = str(form, "event_type");
   const day = str(form, "day");
@@ -27,10 +27,10 @@ export async function createBooking(form: FormData) {
   const items = str(form, "items").split(",").filter(Boolean).map(Number);
 
   if (!["Private", "Catering Only"].includes(type) || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || !guests) {
-    back("/client/book", "Some booking details are missing. Please start again.");
+    return { error: "Some booking details are missing. Go back to event details and check the date, times and guest count." };
   }
   const catering = menu !== "none";
-  if (type === "Catering Only" && !catering) back("/client/book", "Catering Only needs a menu.");
+  if (type === "Catering Only" && !catering) return { error: "Catering Only needs a menu." };
 
   let eventId: number | null = null;
   const error = await attempt(async () => {
@@ -56,6 +56,6 @@ export async function createBooking(form: FormData) {
     );
     eventId = row?.p_event_id ?? null;
   });
-  if (error || !eventId) back("/client/book", error ?? "The booking could not be created.");
-  redirect(`/client/bookings/${eventId}?submitted=1`);
+  if (error || !eventId) return { error: error ?? "The booking could not be created." };
+  go(`/client/bookings/${eventId}?submitted=1`);
 }

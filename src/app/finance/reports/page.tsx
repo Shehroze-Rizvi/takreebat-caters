@@ -1,3 +1,4 @@
+import { Enter } from "@/components/enter";
 import { Card, Chip, Kpi, Note, PageHeading, Sub, Table, Td, cx } from "@/components/ui";
 import { query, queryOne } from "@/lib/db";
 import { date, money, monthLabel } from "@/lib/format";
@@ -6,6 +7,8 @@ import { requireRole } from "@/lib/session";
 const short = (n: number) => (n >= 1_000_000 ? `PKR ${(n / 1_000_000).toFixed(2)}M` : n >= 1000 ? `PKR ${Math.round(n / 1000)}K` : money(n));
 
 // Screen 21 · Reports — Finance (and Admin)
+export const metadata = { title: "Reports" };
+
 export default async function Reports() {
   await requireRole("Finance", "Admin");
   const [months, kpi, events, dishes, issues] = await Promise.all([
@@ -54,20 +57,20 @@ export default async function Reports() {
   return (
     <>
       <PageHeading eyebrow="Finance" title="Reports" subtitle="Revenue, profit per event, popular dishes and areas to improve." />
-      <div className="flex flex-col gap-4">
-        <div className="flex gap-3">
+      <Enter>
+        <div className="grid gap-3 md:grid-cols-3">
           <Kpi label="Revenue · last 6 months" value={short(total6)} sub={`${monthLabel(months[0].month)} – ${monthLabel(months.at(-1)!.month)} · payments + tickets − refunds`} />
           <Kpi label="Profit · completed events" value={short(Number(kpi?.profit ?? 0))} sub={`${kpi?.n ?? 0} events · ${kpi?.losses ?? 0} made a loss`} />
           <Kpi label="Average client rating" value={kpi?.avg_rating ? `${kpi.avg_rating} / 5` : "—"} sub={`${kpi?.rated ?? 0} of ${kpi?.client_events ?? 0} client events rated`} />
         </div>
 
         <Card title="Monthly revenue" right={<Chip kind="mulberry">Approved payments + ticket sales</Chip>}>
-          <div className="flex h-[230px] items-end gap-6 px-2 pt-2" role="img" aria-label="Monthly revenue bar chart">
+          <div className="num flex h-[230px] items-end gap-2 px-1 pt-2 sm:gap-6 sm:px-2" role="img" aria-label={`Monthly revenue: ${months.map((m) => `${monthLabel(m.month)} ${short(m.net)}`).join(", ")}`}>
             {months.map((m) => (
               <div key={m.month} className="flex flex-1 flex-col items-center gap-1.5">
-                <span className="text-xs font-semibold">{short(m.net)}</span>
-                <div className={cx("w-full rounded-t-md", m.current ? "bg-accent" : "bg-primary")} style={{ height: `${Math.max(4, Math.round((170 * m.net) / max))}px` }} />
-                <span className="text-xs text-muted">{monthLabel(m.month)}</span>
+                <span className="text-center text-[11px] font-semibold sm:text-xs">{short(m.net)}</span>
+                <div className={cx("grow-y w-full rounded-t-md", m.current ? "bg-accent" : "bg-primary")} style={{ height: `${Math.max(4, Math.round((170 * m.net) / max))}px` }} />
+                <span className="text-center text-[11px] text-muted sm:text-xs">{monthLabel(m.month)}</span>
               </div>
             ))}
           </div>
@@ -94,7 +97,7 @@ export default async function Reports() {
           <Note>Profit = approved payments − refunds + ticket sales − vendor costs − all expenses, including losses.</Note>
         </Card>
 
-        <div className="grid grid-cols-2 items-start gap-4">
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
           <Card title="Popular dishes" right={<Chip kind="mulberry">Times served</Chip>}>
             {dishes.map((d) => (
               <div key={d.item_name} className="flex items-center gap-3 py-1.5">
@@ -103,7 +106,7 @@ export default async function Reports() {
                   <p className="text-[13px] font-semibold">{d.item_name}</p>
                   <p className="text-xs text-muted">{d.times_served} events · {d.guests_served} guests</p>
                 </div>
-                <div className="h-2.5 w-40 rounded bg-[#f8f0e9]"><div className="h-2.5 rounded bg-primary" style={{ width: `${(100 * d.times_served) / topServed}%` }} /></div>
+                <div className="h-2.5 w-24 overflow-hidden rounded bg-[#f8f0e9] sm:w-40"><div className="grow-x h-2.5 rounded bg-primary" style={{ width: `${(100 * d.times_served) / topServed}%` }} /></div>
               </div>
             ))}
           </Card>
@@ -117,7 +120,7 @@ export default async function Reports() {
             ))}
           </Card>
         </div>
-      </div>
+      </Enter>
     </>
   );
 }

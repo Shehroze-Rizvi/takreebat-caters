@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 
 export type NavItem = { href: string; label: string; match?: string[] };
@@ -13,7 +13,7 @@ export function NavLinks({ items }: { items: NavItem[] }) {
     .filter(({ p }) => path === p || path.startsWith(p + "/"))
     .sort((a, b) => b.p.length - a.p.length)[0]?.i.href;
   return (
-    <ul className="flex flex-col gap-3.5">
+    <ul className="flex gap-1.5 lg:flex-col lg:gap-3.5">
       {items.map((item) => {
         const on = item.href === activeHref;
         return (
@@ -23,15 +23,22 @@ export function NavLinks({ items }: { items: NavItem[] }) {
               aria-current={on ? "page" : undefined}
               className={
                 on
-                  ? "block rounded-lg bg-nav-active px-3 py-2 text-[13px] font-semibold leading-[17px] text-nav-active-ink"
-                  : "block rounded-md px-3 py-2 text-[13px] font-semibold leading-[17px] text-nav-ink hover:bg-white/5"
+                  ? "flex items-center justify-between gap-2 whitespace-nowrap rounded-lg bg-nav-active px-3 py-2 text-[13px] font-semibold leading-[17px] text-nav-active-ink"
+                  : "flex items-center justify-between gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-[13px] font-semibold leading-[17px] text-nav-ink transition-colors duration-150 hover:bg-white/8 hover:text-nav-active-ink"
               }
             >
               {item.label}
+              <Pending />
             </Link>
           </li>
         );
       })}
     </ul>
   );
+}
+
+/** Small dot while the next screen is on its way; always takes the same space. */
+function Pending() {
+  const { pending } = useLinkStatus();
+  return <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full bg-accent transition-opacity duration-150 ${pending ? "animate-pulse opacity-100 delay-150" : "opacity-0"}`} />;
 }
