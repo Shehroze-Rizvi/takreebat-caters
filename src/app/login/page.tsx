@@ -28,7 +28,7 @@ export default async function LoginPage() {
   return (
     <div className="flex min-h-screen gap-6 p-4 sm:p-6">
       <main className="flex min-w-0 flex-1 flex-col px-2 py-5 sm:px-14">
-        <Wordmark href="/login" />
+        <div className="logo-draw w-fit"><Wordmark href="/login" large /></div>
         <div className="enter flex w-full max-w-[452px] flex-1 flex-col justify-center gap-6 py-10">
           <div className="flex flex-col gap-2">
             <p className="eyebrow text-primary">Account access</p>

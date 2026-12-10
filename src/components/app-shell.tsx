@@ -4,14 +4,18 @@ import { signOut } from "@/app/actions";
 import { readFlash } from "@/lib/flash";
 import type { Session } from "@/lib/session";
 import { NavLinks, type NavItem } from "./nav-links";
+import { LogoMark } from "./logo";
 import { Toaster } from "./toaster";
 import { SubmitButton } from "./form-bits";
 
-export function Wordmark({ href = "/" }: { href?: string }) {
+export function Wordmark({ href = "/", large = false }: { href?: string; large?: boolean }) {
   return (
-    <Link href={href} className="flex items-center gap-3">
-      <span className="rounded-lg bg-primary px-3 py-2 text-[13px] font-semibold leading-[17px] text-on-primary">TC</span>
-      <span className="whitespace-nowrap font-display text-lg font-bold leading-[29px] sm:text-[22px]">Takreebat Caters</span>
+    <Link href={href} aria-label="Takreebat Caters" className="wordmark flex items-center gap-3">
+      <LogoMark className={`text-primary ${large ? "h-16 w-16" : "h-[42px] w-[42px]"}`} />
+      <span className="flex flex-col gap-[5px] whitespace-nowrap">
+        <span className={`font-display font-medium leading-none tracking-[0.1px] ${large ? "text-[29px]" : "text-[21px]"}`}>Takreebat</span>
+        <span className={`font-semibold uppercase leading-none text-primary ${large ? "text-[11px] tracking-[7px]" : "text-[9px] tracking-[4.6px]"}`}>Caters</span>
+      </span>
     </Link>
   );
 }
@@ -24,7 +28,7 @@ export async function AppShell({ session, workspace, nav, children }: { session:
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-40 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-2 focus:text-[13px] focus:font-semibold focus:text-on-primary">
         Skip to content
       </a>
-      <header className="topbar sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3.5 lg:px-7">
+      <header className="topbar sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-[9.5px] lg:px-7">
         <Wordmark />
         <div className="flex items-center gap-3">
           <span className="hidden text-sm font-semibold sm:inline">{session.name}</span>

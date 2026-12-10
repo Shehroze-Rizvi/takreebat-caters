@@ -314,6 +314,27 @@ body {
     animation: draw 360ms ease-out 80ms backwards;
   }
 
+  /* Logo: turns a little when pointed at; on the sign-in screens it draws itself. */
+  .lattice {
+    transform-origin: 60px 60px;
+    transition: transform 900ms var(--ease-enter);
+  }
+  @media (hover: hover) {
+    .wordmark:hover .lattice { transform: rotate(36deg); }
+  }
+  .logo-draw .lattice > circle {
+    stroke-dasharray: 1;
+    animation: draw 1s var(--ease-in-out) calc(60ms * var(--i)) backwards;
+  }
+  .logo-draw .rim {
+    stroke-dasharray: 1;
+    animation: draw 1.4s var(--ease-in-out) 250ms backwards;
+  }
+  .logo-draw .heart {
+    transform-origin: 60px 60px;
+    animation: star 700ms var(--ease-spring) 1.1s backwards;
+  }
+
   /* Login panel: the plate is drawn, the food lands on it, the cutlery and
      greenery arrive, and a few details stay gently alive. */
   .hero {

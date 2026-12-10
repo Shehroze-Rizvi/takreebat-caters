@@ -1,5 +1,6 @@
 import { register } from "@/app/actions";
 import { Wordmark } from "@/components/app-shell";
+import { Rosette } from "@/components/logo";
 import { ActionForm, SubmitButton } from "@/components/form-bits";
 import { ButtonLink, Card, Field, Input, PageHeading, fieldRow } from "@/components/ui";
 
@@ -9,12 +10,13 @@ export const metadata = { title: "Client registration" };
 export default function RegisterPage() {
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="flex items-center justify-between border-b border-line bg-surface px-4 py-3.5 md:px-7">
+      <header className="flex items-center justify-between border-b border-line bg-surface px-4 py-[9.5px] md:px-7">
         <Wordmark href="/login" />
         <span className="hidden text-[13px] text-muted sm:inline">Event Catering Management System</span>
       </header>
       <div className="flex flex-1">
-        <aside className="sidebar hidden w-[400px] shrink-0 flex-col gap-4 px-6 py-8 text-on-primary xl:flex">
+        <aside className="logo-draw sidebar hidden w-[400px] shrink-0 flex-col gap-4 px-6 py-8 text-on-primary xl:flex">
+          <Rosette className="mb-4 w-[168px] text-[#f3d9bf] [--logo-accent:var(--color-accent)]" />
           <p className="eyebrow text-accent">Takreebat / Pakistan</p>
           <h2 className="font-display text-[32px] font-bold leading-[38px]">Event Catering Management System</h2>
           <p className="text-[13px] text-nav-ink">Private events · Public events · Catering</p>
